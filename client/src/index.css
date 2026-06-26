@@ -4,6 +4,10 @@
 @custom-variant dark (&:where(.new-dark, .new-dark *));
 
 /* Apply light and dark mode bg colours to entire page */
+html {
+    scrollbar-gutter: stable;
+}
+
 html,
 body {
     @apply bg-[var(--color-bg)] text-[var(--color-text)] min-h-screen;
@@ -16,7 +20,7 @@ body {
     --color-bg-card: #eaf1f0;
     --color-bg-hover: #d5e2e1;
     --color-border: #eaf1f0;
-    --color-border-muted: #d5e2e1;
+    --color-border-muted: #adc4c2;
     --color-text: #111818;
     --color-text-muted: #5d8986;
     --color-accent: #36938d;

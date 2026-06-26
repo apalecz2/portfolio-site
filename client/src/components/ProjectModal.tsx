@@ -31,7 +31,7 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose })
 
             {/* Modal Container */}
             <div className={`
-                relative w-full bg-[var(--color-bg-card)] 
+                relative w-full bg-[var(--color-bg-card)]
                 border-t md:border border-[var(--color-border)]
                 rounded-t-[20px] md:rounded-xl
                 h-[92vh] md:h-auto md:max-h-[85vh] md:max-w-2xl
@@ -39,23 +39,44 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose })
                 flex flex-col overflow-hidden
             `}>
 
-                {/* Mobile Handle Bar */}
-                <div className="md:hidden flex justify-center py-3" onClick={onClose}>
-                    <div className="w-12 h-1.5 bg-[var(--color-border)] rounded-full opacity-50" />
+                {/* Modal Header */}
+                <div className="flex items-center justify-between p-6 md:p-8 md:pb-4 shrink-0">
+                    {/* Mobile handle bar */}
+                    <div className="md:hidden flex items-center justify-center w-10 h-10">
+                        <div className="w-12 h-1.5 bg-[var(--color-border)] rounded-full opacity-50" />
+                    </div>
+                    {project.link ? (
+                        <a
+                            href={project.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hidden md:flex h-10 items-center justify-center gap-2 rounded-lg px-6
+                                     bg-[var(--color-accent)] text-[var(--color-bg)]
+                                     text-sm font-bold hover:opacity-90 transition"
+                        >
+                            Visit Live Site
+                            <svg xmlns="http://www.w3.org/2000/svg" height="16px" viewBox="0 -960 960 960" width="16px" fill="currentColor"><path d="M189.06-113.3q-31 0-53.38-22.38-22.38-22.38-22.38-53.38v-581.88q0-31.06 22.38-53.49 22.38-22.43 53.38-22.43h239.06q16 0 26.94 11.07Q466-824.72 466-808.69q0 16.04-10.94 26.89-10.94 10.86-26.94 10.86H189.06v581.88h581.88v-239.06q0-16 10.97-26.94Q792.89-466 808.92-466q16.04 0 26.99 10.94t10.95 26.94v239.06q0 31-22.43 53.38Q802-113.3 770.94-113.3H189.06Zm581.88-604.17L416.58-362.95q-11.15 11.02-26.42 10.57-15.28-.45-26.3-11.48-11.03-11.02-11.03-26.4 0-15.38 11.03-26.4l354.28-354.28h-147.6q-16 0-26.94-10.97-10.93-10.98-10.93-27.01 0-16.04 10.93-26.99 10.94-10.95 26.94-10.95h238.28q15.98 0 27.01 11.03 11.03 11.03 11.03 27.01v238.28q0 16-11.07 26.94-11.07 10.93-27.1 10.93-16.04 0-26.89-10.93-10.86-10.94-10.86-26.94v-146.93Z"/></svg>
+                        </a>
+                    ) : (
+                        <span className="hidden md:flex h-10 items-center justify-center rounded-lg px-6
+                                     border border-[var(--color-border)] text-[var(--color-text-muted)]
+                                     text-sm font-bold">
+                            Coming Soon
+                        </span>
+                    )}
+                    <button
+                        onClick={onClose}
+                        aria-label="Close"
+                        className="p-2 h-10 w-10 rounded-md bg-[var(--color-bg-hover)] hover:bg-[var(--color-border-muted)] flex items-center justify-center text-[var(--color-text-muted)] transition-colors ml-auto"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
                 </div>
 
-                {/* Close Button (Desktop) */}
-                <button
-                    onClick={onClose}
-                    className="hidden md:flex absolute top-4 right-4 text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
-                >
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-
                 {/* Scrollable */}
-                <div className="overflow-y-auto p-6 md:p-8">
+                <div className="overflow-y-auto px-6 md:px-8 pb-6 md:pb-8">
                     {/* Header */}
                     <div className="flex flex-col gap-6">
                         {project.image ? (
@@ -94,35 +115,6 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose })
                         </p>
                     </div>
 
-                    {/* Footer */}
-                    <div className="mt-8 pt-6 border-t border-[var(--color-border)] flex justify-between items-center">
-                        {project.link ? (
-                            <a
-                                href={project.link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex h-10 items-center justify-center rounded-lg px-6
-                                         bg-[var(--color-accent)] text-[var(--color-bg)]
-                                         text-sm font-bold hover:opacity-90 transition"
-                            >
-                                Visit Live Site
-                            </a>
-                        ) : (
-                            <span
-                                className="flex h-10 items-center justify-center rounded-lg px-6
-                                         border border-[var(--color-border)] text-[var(--color-text-muted)]
-                                         text-sm font-bold"
-                            >
-                                Coming Soon
-                            </span>
-                        )}
-                        <button
-                            onClick={onClose}
-                            className="text-[var(--color-text-muted)] text-sm font-medium hover:underline"
-                        >
-                            Close
-                        </button>
-                    </div>
                 </div>
             </div>
         </div>

@@ -10,7 +10,7 @@ const Education: React.FC = () => (
                     degree="B.E.Sc. Software Engineering"
                     period="2022 - 2026"
                     gpa="3.9/4.0"
-                    details="Dean's Honor List (2022, 2023, 2024, 2025)"
+                    details="With Distinction · Dean's Honor List (2022, 2023, 2024, 2025)"
                 />
             </div>
         </div>
