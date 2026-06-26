@@ -12,7 +12,7 @@ const Experience: React.FC = () => {
                     <ExperienceItem
                         role={
                             <>
-                                <b>Software Developer Co-op</b> at Building Controls & Solutions <span className="text-sm font-normal italic opacity-80">(formerly Yorkland Controls)</span>
+                                <b>Software Developer Co-op</b> at Building Controls & Solutions {/*<span className="text-sm font-normal italic opacity-80">(formerly Yorkland Controls)</span>*/}
                             </>
                         }
                         period="May – Aug 2025, May – Aug 2024"
@@ -27,7 +27,7 @@ const Experience: React.FC = () => {
 
                     {/* Camp */}
                     <ExperienceItem
-                        role={<div> <b>Day Camp Counsellor</b> with the City of London </div>}
+                        role={<div> <b>Day Camp Counsellor</b> with the City of London, Ontario </div>}
                         period="2018 – 2023"
                         showConnector={false}
                         bullets={[

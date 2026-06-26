@@ -58,10 +58,18 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose })
                 <div className="overflow-y-auto p-6 md:p-8">
                     {/* Header */}
                     <div className="flex flex-col gap-6">
-                        <div
-                            className="w-full aspect-video rounded-xl bg-center bg-cover bg-[var(--color-bg)]"
-                            style={{ backgroundImage: `url(${project.image})` }}
-                        />
+                        {project.image ? (
+                            <div
+                                className="w-full aspect-video rounded-xl bg-center bg-cover bg-[var(--color-bg)]"
+                                style={{ backgroundImage: `url(${project.image})` }}
+                            />
+                        ) : (
+                            <div className="w-full aspect-video rounded-xl flex items-center justify-center bg-gradient-to-br from-[var(--color-bg-card)] to-[var(--color-bg)]">
+                                <span className="text-[var(--color-text-muted)] text-5xl font-black opacity-60">
+                                    {project.title.charAt(0)}
+                                </span>
+                            </div>
+                        )}
 
                         <div>
                             <h2 className="text-2xl md:text-3xl font-bold text-[var(--color-text)] mb-3">
@@ -88,16 +96,26 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, isOpen, onClose })
 
                     {/* Footer */}
                     <div className="mt-8 pt-6 border-t border-[var(--color-border)] flex justify-between items-center">
-                        <a
-                            href={project.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex h-10 items-center justify-center rounded-lg px-6
-                                     bg-[var(--color-accent)] text-[var(--color-bg)]
-                                     text-sm font-bold hover:opacity-90 transition"
-                        >
-                            Visit Live Site
-                        </a>
+                        {project.link ? (
+                            <a
+                                href={project.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex h-10 items-center justify-center rounded-lg px-6
+                                         bg-[var(--color-accent)] text-[var(--color-bg)]
+                                         text-sm font-bold hover:opacity-90 transition"
+                            >
+                                Visit Live Site
+                            </a>
+                        ) : (
+                            <span
+                                className="flex h-10 items-center justify-center rounded-lg px-6
+                                         border border-[var(--color-border)] text-[var(--color-text-muted)]
+                                         text-sm font-bold"
+                            >
+                                Coming Soon
+                            </span>
+                        )}
                         <button
                             onClick={onClose}
                             className="text-[var(--color-text-muted)] text-sm font-medium hover:underline"

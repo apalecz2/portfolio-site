@@ -7,16 +7,22 @@ import ProjectModal from "./ProjectModal"
 const Projects: React.FC = () => {
     const allProjects: ProjectProps[] = [
         {
+            title: "Anchor",
+            description: "A cross-platform desktop app that extracts structured tables from document images and scanned PDFs fully on-device, pairing Tesseract OCR with a local vision LLM for private, zero-cost processing.",
+            image: "/Anchor.svg",
+            tags: ["Rust", "Tauri", "React", "TypeScript", "llama.cpp"],
+        },
+        {
             title: "RouteRadar",
             description: "An interactive web application for tracking the live positions and arrival times of London Transit buses.",
-            image: "/RouteRadar.png",
+            image: "/RouteRadar.svg",
             tags: ["React", "Node.js", "GraphQL", "Google Maps API", "TailwindCSS"],
             link: "https://transit.aidenpaleczny.com",
         },
         {
             title: "TradeWise",
             description: "A web application that provides company performance analysis tools, to help users make informed trading decisions.",
-            image: "/TradeWise.png",
+            image: "/TradeWise.svg",
             tags: ["Python", "PostgreSQL", "React", "TailwindCSS"],
             link: "https://trade.aidenpaleczny.com",
         },
