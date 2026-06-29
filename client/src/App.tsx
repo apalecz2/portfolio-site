@@ -1,3 +1,4 @@
+import React from "react";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import About from "./components/About";
@@ -8,8 +9,11 @@ import Contact from "./components/Contact";
 import FadeInSection from "./components/FadeInSection";
 import Footer from "./components/Footer"
 import Education from "./components/Education";
+import { syncFaviconToSystemTheme } from "./favicon";
 
 const App: React.FC = () => {
+    React.useEffect(() => syncFaviconToSystemTheme(), []);
+
     return (
         <div
             className="relative flex size-full min-h-screen flex-col bg-[var(--color-bg)] overflow-x-hidden"
