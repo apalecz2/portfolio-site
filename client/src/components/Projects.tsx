@@ -11,6 +11,8 @@ const Projects: React.FC = () => {
             description: "A cross-platform desktop app that extracts structured tables from document images and scanned PDFs fully on-device, pairing Tesseract OCR with a local vision LLM for private, zero-cost processing.",
             image: "/Anchor.svg",
             tags: ["Rust", "Tauri", "React", "TypeScript", "llama.cpp"],
+            link: "https://anchor.aidenpaleczny.com/",
+            linkLabel: "Learn More",
         },
         {
             title: "RouteRadar",

@@ -33,7 +33,7 @@ const ExperienceItem: React.FC<ExperienceItemProps> = ({ role, period, bullets, 
                     <ul className="flex flex-col gap-2">
                         {bullets.map((bullet, index) => (
                             <li key={index} className="flex gap-2 text-[var(--color-text-muted)] text-sm leading-relaxed">
-                                <span className="text-[var(--color-border-muted)] mt-1.5 text-[10px]">●</span>
+                                <span className="text-[var(--color-border-muted)] mt-1 text-[10px]">●</span>
                                 <span>{bullet}</span>
                             </li>
                         ))}

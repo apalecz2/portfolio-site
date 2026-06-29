@@ -6,6 +6,7 @@ export interface ProjectProps {
     image?: string
     tags: string[]
     link?: string
+    linkLabel?: string
 }
 
 // Styled fallback shown when a project has no image yet
@@ -19,7 +20,7 @@ const ImagePlaceholder: React.FC<{ title: string; className?: string }> = ({ tit
     </div>
 )
 
-const ProjectCard: React.FC<ProjectProps> = ({ title, description, image, tags, link }) => (
+const ProjectCard: React.FC<ProjectProps> = ({ title, description, image, tags, link, linkLabel }) => (
     <div className="group flex flex-col h-full bg-[var(--color-bg-card)] rounded-xl border border-[var(--color-border)] 
                     hover:border-[var(--color-accent)] hover:-translate-y-1 transition-all p-5 cursor-pointer shadow-sm hover:shadow-md">
 
@@ -58,7 +59,7 @@ const ProjectCard: React.FC<ProjectProps> = ({ title, description, image, tags, 
 
                 {/* Mobile Footer */}
                 <div className="flex items-center gap-4 sm:hidden mt-auto">
-                    <VisitButton link={link} />
+                    <VisitButton link={link} linkLabel={linkLabel} />
                     <span className="text-[var(--color-accent)] text-xs font-semibold">
                         Details →
                     </span>
@@ -82,7 +83,7 @@ const ProjectCard: React.FC<ProjectProps> = ({ title, description, image, tags, 
                         className="w-full sm:w-32 sm:h-32 md:w-32 md:h-32 rounded-lg shrink-0"
                     />
                 )}
-                <VisitButton link={link} />
+                <VisitButton link={link} linkLabel={linkLabel} />
             </div>
         </div>
     </div>
@@ -90,7 +91,7 @@ const ProjectCard: React.FC<ProjectProps> = ({ title, description, image, tags, 
 
 export default ProjectCard;
 
-const VisitButton = ({ link }: { link?: string }) => {
+const VisitButton = ({ link, linkLabel = "Live Demo" }: { link?: string; linkLabel?: string }) => {
     if (!link) {
         return (
             <span
@@ -114,7 +115,7 @@ const VisitButton = ({ link }: { link?: string }) => {
                      text-sm font-medium leading-normal
                      hover:opacity-90 transition w-fit text-center"
         >
-            Live Demo
+            {linkLabel}
             <svg xmlns="http://www.w3.org/2000/svg" height="14px" viewBox="0 -960 960 960" width="14px" fill="currentColor"><path d="M189.06-113.3q-31 0-53.38-22.38-22.38-22.38-22.38-53.38v-581.88q0-31.06 22.38-53.49 22.38-22.43 53.38-22.43h239.06q16 0 26.94 11.07Q466-824.72 466-808.69q0 16.04-10.94 26.89-10.94 10.86-26.94 10.86H189.06v581.88h581.88v-239.06q0-16 10.97-26.94Q792.89-466 808.92-466q16.04 0 26.99 10.94t10.95 26.94v239.06q0 31-22.43 53.38Q802-113.3 770.94-113.3H189.06Zm581.88-604.17L416.58-362.95q-11.15 11.02-26.42 10.57-15.28-.45-26.3-11.48-11.03-11.02-11.03-26.4 0-15.38 11.03-26.4l354.28-354.28h-147.6q-16 0-26.94-10.97-10.93-10.98-10.93-27.01 0-16.04 10.93-26.99 10.94-10.95 26.94-10.95h238.28q15.98 0 27.01 11.03 11.03 11.03 11.03 27.01v238.28q0 16-11.07 26.94-11.07 10.93-27.1 10.93-16.04 0-26.89-10.93-10.86-10.94-10.86-26.94v-146.93Z"/></svg>
         </a>
     )
