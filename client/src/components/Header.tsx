@@ -100,10 +100,7 @@ const Header: React.FC = () => {
                     </button>
                     <div
                         className="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-8 sm:size-10 hidden xs:block"
-                        style={{
-                            backgroundImage:
-                                "url(https://lh3.googleusercontent.com/aida-public/AB6AXuB0OyrYMRPqFtcefHI1ukjPRRw06BVGiMGiwBQLqIxe7z4wLBy3dH4_it9Bh9gy5CESM3aevF6coFCtdJG2gXn05dn7a6WUbnzlMWM-Kg0yx8lqf0N6ORZHkg3pMKa57zbHdioK3uMO95Qv3buhjqA1DXpENn2_Vz_RDD4Zr0q9pemmyANjvM_kC2_N2SguTkFIVrgPJyLj69-xBvgq-GHaiEGf25bF13G5Qh6LezoRa9s8ahqSAfzug4yx3XWpw4gFUFQ4y_v69x1w)"
-                        }}
+                        style={{ backgroundImage: "url(/me.webp)" }}
                     />
                 </div>
             </header>

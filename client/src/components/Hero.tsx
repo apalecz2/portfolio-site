@@ -24,7 +24,7 @@ const Hero: React.FC = () => {
                             </div>
                             
                             {/* Call to action buttons */}
-                            <div className="flex flex-wrap gap-3">
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
                                 <a
                                     href="#projects"
                                     onClick={e => {
@@ -42,10 +42,19 @@ const Hero: React.FC = () => {
 
                                 <a
                                     href={resumeUrl}
-                                    download
-                                    className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 @[480px]:h-12 @[480px]:px-5 bg-[var(--color-bg-card)] text-[var(--color-text)] text-sm font-bold leading-normal tracking-[0.015em] @[480px]:text-base @[480px]:font-bold @[480px]:leading-normal @[480px]:tracking-[0.015em] transition-opacity hover:bg-[var(--color-bg-hover)]"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex min-w-[84px] max-w-[480px] cursor-pointer items-center justify-center overflow-hidden rounded-lg h-10 px-4 @[480px]:h-12 @[480px]:px-5 bg-[var(--color-bg-card)] text-[var(--color-text)] text-sm font-bold leading-normal tracking-[0.015em] @[480px]:text-base @[480px]:font-bold @[480px]:leading-normal @[480px]:tracking-[0.015em] transition-colors hover:bg-[var(--color-bg-hover)]"
                                 >
-                                    <span className="truncate">Download Resume</span>
+                                    <span className="truncate">View Resume</span>
+                                </a>
+
+                                <a
+                                    href={resumeUrl}
+                                    download
+                                    className="text-sm font-medium text-[var(--color-text-muted)] underline underline-offset-4 hover:text-[var(--color-text)] transition-colors"
+                                >
+                                    Download PDF
                                 </a>
                             </div>
                         </div>

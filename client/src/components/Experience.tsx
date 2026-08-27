@@ -12,16 +12,18 @@ const Experience: React.FC = () => {
                     <ExperienceItem
                         role={
                             <>
-                                <b>Software Developer Co-op</b> at Building Controls & Solutions {/*<span className="text-sm font-normal italic opacity-80">(formerly Yorkland Controls)</span>*/}
+                                <b>Software Developer Co-op</b> at Building Controls & Solutions{" "}
+                                <span className="font-normal text-[var(--color-text-muted)]">· Toronto, ON (Remote)</span>
                             </>
                         }
-                        period="May – Aug 2025, May – Aug 2024"
+                        period="May – Aug 2025 · May – Aug 2024"
                         showConnector={true}
                         bullets={[
-                            "Invited to return for a second term with expanded responsibilities, including direct client communication and ownership of solution delivery.",
-                            "Automated legacy HVAC data imports by consolidating 6+ scripts into a single module, cutting deployment and runtime by 40%+. ",
-                            "Developed simulation models and anomaly detection logic for energy usage (heating/airflow), enabling proactive efficiency improvements.",
-                            "Optimized large-scale data pipelines using algorithmic improvements (binary search, hash maps), significantly accelerating processing on high-volume datasets."
+                            "Consolidated six legacy import scripts into one parameterized onboarding pipeline reusable across buildings, with validation surfacing unmapped points, orphaned equipment, and silent import failures; replaced linear scans with hash-map and binary-search lookups to remove the dominant runtime cost.",
+                            "Authored 23 fault-detection rules across a commercial building portfolio covering chillers, air handlers, VAVs, and ventilation, adapting each rule to the sensor availability at each site and validating output against live data; Project Haystack tags let one rule set apply across sites with different point naming.",
+                            "Migrated 35 production rules from a function-based to a component-based architecture with verified output parity, after testing an automated converter and judging that manual conversion would ship faster.",
+                            "Built Python analysis tooling that parses rule source code to verify each rule's data dependencies exist and infer every piece of equipment it applies to, turning a portfolio-wide audit into a single automated pass; extended it to auto-generate documentation for a 200-rule library.",
+                            "Resolved 17 client-reported issues across three review rounds, joining requirement-clarification sessions with the client and writing documentation that let them apply fixes independently."
                         ]}
                     />
 
@@ -31,8 +33,7 @@ const Experience: React.FC = () => {
                         period="2018 – 2023"
                         showConnector={false}
                         bullets={[
-                            "Promoted 3 times from entry-level to \"Senior Leader\" while supervising 60+ participants and mentoring staff, demonstrating strong leadership and mentorship.",
-                            "Developed strong communication and conflict resolution skills in a fast-paced environment."
+                            "Promoted three times from entry-level to Senior Leader while supervising 60+ participants and mentoring staff."
                         ]}
                     />
                 </div>
