@@ -18,18 +18,14 @@ const FadeInSection: React.FC<FadeInSectionProps> = ({ children }) => {
                     }
                 });
             },
-            { threshold: 0.4 } // trigger when 40% of element is visible
+            { threshold: 0.1 } // trigger when 10% is visible (tall sections may never reach a higher ratio on phones)
         );
 
         if (ref.current) {
             observer.observe(ref.current);
         }
 
-        return () => {
-            if (ref.current) {
-                observer.unobserve(ref.current);
-            }
-        };
+        return () => observer.disconnect();
     }, []);
 
     return (

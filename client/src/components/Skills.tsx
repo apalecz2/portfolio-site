@@ -1,4 +1,4 @@
-import Tag from "./Tag"
+import Section from "./Section"
 
 const skillGroups: { label: string; skills: string[] }[] = [
     {
@@ -19,28 +19,23 @@ const skillGroups: { label: string; skills: string[] }[] = [
     },
 ]
 
-const Skills: React.FC = () => {
-    return (
-        <section id="skills" className="px-4 sm:px-6 md:px-8 lg:px-10 xl:px-16 flex justify-center">
-            <div className="layout-content-container flex flex-col max-w-[960px] flex-1">
-                <h2 className="text-[var(--color-text)] text-[22px] font-bold leading-tight tracking-[-0.015em] px-4 pb-3 pt-5">Skills</h2>
-                <div className="flex flex-col gap-5 px-4 py-3">
-                    {skillGroups.map((group) => (
-                        <div key={group.label} className="flex flex-col gap-2">
-                            <h3 className="text-[var(--color-text-muted)] text-xs font-semibold uppercase tracking-wider">
-                                {group.label}
-                            </h3>
-                            <div className="flex gap-3 flex-wrap">
-                                {group.skills.map((skill) => (
-                                    <Tag key={skill} label={skill} />
-                                ))}
-                            </div>
-                        </div>
-                    ))}
+const Skills: React.FC = () => (
+    <Section id="skills" title="Skills">
+        <div className="grid min-w-0 flex-[999_1_480px] grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-10">
+            {skillGroups.map((group) => (
+                <div key={group.label} className="flex flex-col gap-3.5">
+                    <h3 className="m-0 border-b border-rule pb-2.5 font-display text-2xl font-semibold text-accent-2">
+                        {group.label}
+                    </h3>
+                    <ul className="m-0 list-none p-0 font-mono text-base leading-[1.9]">
+                        {group.skills.map((skill) => (
+                            <li key={skill}>{skill}</li>
+                        ))}
+                    </ul>
                 </div>
-            </div>
-        </section>
-    )
-}
+            ))}
+        </div>
+    </Section>
+)
 
 export default Skills

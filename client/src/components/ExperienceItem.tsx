@@ -1,59 +1,43 @@
 interface ExperienceItemProps {
-    role: React.ReactNode; // Note that this is a node so that there can be hmtl in it
+    role: string;
+    organization: string;
+    location?: string;
     period: string;
-    bullets?: string[];
-    showConnector?: boolean;
-    caseStudyUrl?: string;
+    /** Ruled bullet list, for roles with several achievements. */
+    bullets?: React.ReactNode[];
+    /** A single paragraph, for roles summarized in one line. */
+    summary?: React.ReactNode;
 }
 
-const ExperienceItem: React.FC<ExperienceItemProps> = ({ role, period, bullets, showConnector, caseStudyUrl }) => (
-    
-    <>
-        {/* Left Column: Icon and Timeline Line */}
-        <div className="flex flex-col items-center gap-1">
-            <div className="text-[var(--color-text)] mt-3">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24px" height="24px" fill="currentColor" viewBox="0 0 256 256">
-                    <path d="M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM216,72v41.61A184,184,0,0,1,128,136a184.07,184.07,0,0,1-88-22.38V72Zm0,128H40V131.64A200.19,200.19,0,0,0,128,152a200.25,200.25,0,0,0,88-20.37V200ZM104,112a8,8,0,0,1,8-8h32a8,8,0,0,1,0,16H112A8,8,0,0,1,104,112Z" />
-                </svg>
-            </div>
-            {showConnector && <div className="w-[1.5px] bg-[var(--color-border-muted)] grow mb-2"></div>}
-        </div>
+/** Emphasized phrase inside an experience bullet. */
+export const Em: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+    <span className="font-semibold text-accent">{children}</span>
+);
 
-        {/* Right Column: Content */}
-        <div className="flex flex-1 flex-col pt-3 pb-8">
-            <div className="text-[var(--color-text)] text-base font-medium leading-snug">
-                {role}
-            </div>
-            <p className="text-[var(--color-text-muted)] text-sm font-normal mt-1 mb-3">
-                {period}
-            </p>
-
-            {bullets && bullets.length > 0 && (
-                <div>
-                    <ul className="flex flex-col gap-2">
-                        {bullets.map((bullet, index) => (
-                            <li key={index} className="flex gap-2 text-[var(--color-text-muted)] text-sm leading-relaxed">
-                                <span className="text-[var(--color-border-muted)] mt-1 text-[10px]">●</span>
-                                <span>{bullet}</span>
-                            </li>
-                        ))}
-                    </ul>
-                    {/* In case I add a breakdown / reflection document for my experience that's more in depth */}
-                    {caseStudyUrl && (
-                        <a
-                            href={caseStudyUrl}
-                            className="inline-flex items-center gap-2 mt-4 text-sm font-medium text-[var(--color-primary)] hover:underline decoration-2 underline-offset-4"
-                        >
-                            View Technical Reflection
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 256 256">
-                                <path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"></path>
-                            </svg>
-                        </a>
-                    )}
-                </div>
-            )} 
+const ExperienceItem: React.FC<ExperienceItemProps> = ({ role, organization, location, period, bullets, summary }) => (
+    <article className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+            <h3 className="m-0 font-display text-[clamp(30px,3vw,38px)] leading-[1.1] font-medium">{role}</h3>
+            <span className="font-mono text-[15px] text-sub">{period}</span>
         </div>
-    </>
+        <p className="m-0 text-xl">
+            <span className="font-semibold text-accent-2">{organization}</span>
+            {location && <span className="text-sub"> · {location}</span>}
+        </p>
+
+        {summary && <p className="m-0 text-[19px] leading-[1.55]">{summary}</p>}
+
+        {bullets && bullets.length > 0 && (
+            <ul className="m-0 mt-3 flex list-none flex-col border-t border-rule p-0">
+                {bullets.map((bullet, index) => (
+                    <li key={index} className="flex gap-5 border-b border-rule py-5">
+                        <span aria-hidden="true" className="mt-[15px] h-px flex-[0_0_14px] bg-accent" />
+                        <span className="min-w-0 flex-auto text-[19px] leading-[1.55]">{bullet}</span>
+                    </li>
+                ))}
+            </ul>
+        )}
+    </article>
 );
 
 export default ExperienceItem;

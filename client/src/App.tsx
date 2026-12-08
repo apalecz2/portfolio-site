@@ -7,20 +7,24 @@ import Projects from "./components/Projects";
 import Experience from "./components/Experience";
 import Contact from "./components/Contact";
 import FadeInSection from "./components/FadeInSection";
-import Footer from "./components/Footer"
+import Footer from "./components/Footer";
 import Education from "./components/Education";
+import TopoIslands from "./components/TopoIslands";
 import { syncFaviconToSystemTheme } from "./favicon";
 
 const App: React.FC = () => {
     React.useEffect(() => syncFaviconToSystemTheme(), []);
+    const rootRef = React.useRef<HTMLDivElement | null>(null);
 
     return (
-        <div
-            className="relative flex size-full min-h-screen flex-col bg-[var(--color-bg)] overflow-x-hidden"
-            style={{ fontFamily: "var(--font-main)" }}
-        >
-            <div className="layout-container flex h-full grow flex-col mb-40">
-                <Header />
+        // overflow-clip (not hidden) so the sticky header still sticks while margin islands are clipped
+        <div id="top" ref={rootRef} className="relative min-h-screen overflow-clip bg-paper font-serif text-ink">
+            <div aria-hidden="true" className="paper absolute inset-0 z-[1]" />
+            <TopoIslands rootRef={rootRef} />
+
+            <Header />
+
+            <main className="relative z-[2] mx-auto max-w-[1240px] px-[clamp(20px,4vw,48px)]">
                 <FadeInSection><Hero /></FadeInSection>
                 <FadeInSection><About /></FadeInSection>
                 <FadeInSection><Experience /></FadeInSection>
@@ -28,8 +32,9 @@ const App: React.FC = () => {
                 <FadeInSection><Projects /></FadeInSection>
                 <FadeInSection><Education /></FadeInSection>
                 <FadeInSection><Contact /></FadeInSection>
-                <FadeInSection><Footer /></FadeInSection>
-            </div>
+            </main>
+
+            <Footer />
         </div>
     );
 };

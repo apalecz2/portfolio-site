@@ -1,46 +1,109 @@
 @import "tailwindcss";
 
-/* Use toggle, with default as system (index.html has logic for this) */
+/* Theme toggle: "new-dark" on <html> selects the darkroom tone (index.html sets it before paint). */
 @custom-variant dark (&:where(.new-dark, .new-dark *));
 
-/* Apply light and dark mode bg colours to entire page */
+/* Paper tone (light) — "Plum & Sage" palette from the topographic design */
+@theme {
+    --color-paper: #E7E5DF;
+    --color-ink: #23211D;
+    --color-sub: #57534B;
+    --color-rule: rgba(35, 33, 29, 0.2);
+    --color-on-accent: #F2F0EB;
+    --color-accent: #6B3A5E;
+    --color-accent-2: #3F5E49;
+    --color-accent-3: #73552B;
+
+    --font-serif: "EB Garamond", Georgia, serif;
+    --font-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
+    --font-mono: "Courier Prime", "Courier New", monospace;
+}
+
+/* Darkroom tone (dark) */
+@layer theme {
+    :root,
+    :host {
+        --paper-texture-opacity: 0.7;
+        --topo-opacity: 0.44;
+        --topo-filter: none;
+
+        @variant dark {
+            --color-paper: #151513;
+            --color-ink: #E7E0D1;
+            --color-sub: #A69D8B;
+            --color-rule: rgba(231, 224, 209, 0.18);
+            --color-on-accent: #14120F;
+            --color-accent: #CFA0C2;
+            --color-accent-2: #9FC2A8;
+            --color-accent-3: #D2AE78;
+
+            --paper-texture-opacity: 0.42;
+            --topo-filter: invert(1);
+        }
+    }
+}
+
 html {
     scrollbar-gutter: stable;
+    scroll-behavior: smooth;
 }
 
 html,
 body {
-    @apply bg-[var(--color-bg)] text-[var(--color-text)] min-h-screen;
-    font-family: var(--font-main);
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    -webkit-font-smoothing: antialiased;
 }
 
-/* Light mode */
-@theme {
-    --color-bg: #f9fbfb;
-    --color-bg-card: #eaf1f0;
-    --color-bg-hover: #d5e2e1;
-    --color-border: #eaf1f0;
-    --color-border-muted: #adc4c2;
-    --color-text: #111818;
-    --color-text-muted: #5d8986;
-    --color-accent: #36938d;
-    --font-main: "Manrope", "Noto Sans", sans-serif;
-}
-
-/* Dark mode */
-@layer theme {
-
-    :root,
-    :host {
-        @variant dark {
-            --color-bg: #0f1313;
-            --color-bg-card: #1a2322;
-            --color-bg-hover: #22302f;
-            --color-border: #23302f;
-            --color-border-muted: #2a3a39;
-            --color-text: #f9fbfb;
-            --color-text-muted: #a6c5c3;
-            --color-accent: #46b2ab;
-        }
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
     }
+}
+
+/* Paper grain. Fixed attachment keeps the root overlay and the sticky header's copy aligned. */
+.paper {
+    background-image: url(/topo/paper.png);
+    background-size: 512px 512px;
+    background-attachment: fixed;
+    opacity: var(--paper-texture-opacity);
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+}
+
+/* Inline links inherit colour and get a thin, offset underline */
+.prose-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+}
+
+.prose-link:hover {
+    opacity: 0.7;
+}
+
+.btn {
+    transition: opacity 0.2s ease;
+}
+
+.btn:hover {
+    opacity: 0.82;
+}
+
+/* Image frames that zoom slightly on hover */
+.shot {
+    overflow: hidden;
+}
+
+.shot img {
+    transition: transform 0.8s ease;
+}
+
+.shot:hover img,
+.shot:focus-visible img {
+    transform: scale(1.03);
 }
