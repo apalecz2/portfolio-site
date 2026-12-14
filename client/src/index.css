@@ -25,7 +25,6 @@
     :host {
         --paper-texture-opacity: 0.7;
         --topo-opacity: 0.44;
-        --topo-filter: none;
 
         @variant dark {
             --color-paper: #151513;
@@ -38,7 +37,6 @@
             --color-accent-3: #D2AE78;
 
             --paper-texture-opacity: 0.42;
-            --topo-filter: invert(1);
         }
     }
 }

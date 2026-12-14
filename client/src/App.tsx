@@ -10,6 +10,9 @@ import FadeInSection from "./components/FadeInSection";
 import Footer from "./components/Footer";
 import Education from "./components/Education";
 import TopoIslands from "./components/TopoIslands";
+import TopoTuner from "./components/TopoTuner";
+import PalettePicker from "./components/PalettePicker";
+import { TUNER_ENABLED } from "./topo/params";
 import { syncFaviconToSystemTheme } from "./favicon";
 
 const App: React.FC = () => {
@@ -35,6 +38,8 @@ const App: React.FC = () => {
             </main>
 
             <Footer />
+            {TUNER_ENABLED && <TopoTuner />}
+            <PalettePicker />
         </div>
     );
 };

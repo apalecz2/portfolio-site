@@ -1,0 +1,173 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { COMBINATIONS, colorById } from "../palette/wada";
+import { COMBINATION_COUNT, colorHex, paletteStore, usePalette } from "../palette/theme";
+
+const pad = (n: number) => String(n).padStart(3, "0");
+const describe = (ids: readonly number[]) => ids.map((id) => colorById(id).name).join(" · ");
+
+/** Colour blocks for one combination. Four-colour plates use the book's cross layout when `cross` is set. */
+const Swatches: React.FC<{ ids: readonly number[]; cross?: boolean; className?: string }> = ({ ids, cross, className = "" }) => {
+    if (cross && ids.length === 4) {
+        const [top, left, right, bottom] = ids;
+        const cell = (id: number, area: string) => <div key={area} style={{ background: colorHex(id), gridArea: area }} />;
+        return (
+            <div className={`grid grid-cols-4 grid-rows-3 ${className}`} style={{ gridTemplateAreas: '". t t ." "l l r r" ". b b ."' }}>
+                {cell(top, "t")}
+                {cell(left, "l")}
+                {cell(right, "r")}
+                {cell(bottom, "b")}
+            </div>
+        );
+    }
+    return (
+        <div className={`flex ${className}`}>
+            {ids.map((id, i) => (
+                <div key={i} className="flex-1" style={{ background: colorHex(id) }} />
+            ))}
+        </div>
+    );
+};
+
+const FILTERS = [
+    { size: 0, label: "All" },
+    { size: 2, label: "2色" },
+    { size: 3, label: "3色" },
+    { size: 4, label: "4色" },
+] as const;
+
+/**
+ * Re-themes the site with one of the 348 colour combinations from Sanzo Wada's
+ * 配色総鑑 (A Dictionary of Color Combinations). The choice persists across visits.
+ */
+const PalettePicker: React.FC = () => {
+    const current = usePalette();
+    const [open, setOpen] = useState(false);
+    const [size, setSize] = useState<0 | 2 | 3 | 4>(0);
+    const selectedRef = useRef<HTMLButtonElement | null>(null);
+    const panelRef = useRef<HTMLDivElement | null>(null);
+
+    const list = useMemo(
+        () => COMBINATIONS.map((ids, i) => ({ n: i + 1, ids })).filter((c) => size === 0 || c.ids.length === size),
+        [size],
+    );
+
+    useEffect(() => {
+        if (open) selectedRef.current?.scrollIntoView({ block: "nearest" });
+    }, [open, size]);
+
+    useEffect(() => {
+        if (open) panelRef.current?.focus();
+    }, [open]);
+
+    const step = (d: 1 | -1) => {
+        const next = current === null ? (d > 0 ? 1 : COMBINATION_COUNT) : ((current - 1 + d + COMBINATION_COUNT) % COMBINATION_COUNT) + 1;
+        paletteStore.set(next);
+    };
+    const shuffle = () => {
+        let n: number;
+        do n = 1 + Math.floor(Math.random() * COMBINATION_COUNT);
+        while (n === current);
+        paletteStore.set(n);
+    };
+
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if (e.key === "Escape") setOpen(false);
+        else if (e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowLeft") step(-1);
+    };
+
+    const btn = "cursor-pointer rounded border border-rule px-2 py-1 hover:bg-ink/10";
+    const ids = current === null ? null : COMBINATIONS[current - 1];
+
+    return createPortal(
+        <div className="fixed right-3 bottom-3 z-[100] font-mono text-[11px] text-ink">
+            {open ? (
+                <div
+                    ref={panelRef}
+                    role="dialog"
+                    aria-label="Colour palette"
+                    tabIndex={-1}
+                    onKeyDown={onKeyDown}
+                    className="flex max-h-[85vh] w-[min(20rem,calc(100vw-1.5rem))] flex-col rounded-md border border-rule bg-paper/95 shadow-lg backdrop-blur outline-none"
+                >
+                    <div className="flex items-center gap-1.5 border-b border-rule p-2">
+                        <strong className="mr-auto">配色 {current === null ? "Original" : `No. ${pad(current)}`}</strong>
+                        <button className={btn} onClick={() => step(-1)} aria-label="Previous combination">←</button>
+                        <button className={btn} onClick={() => step(1)} aria-label="Next combination">→</button>
+                        <button className={btn} onClick={shuffle}>Shuffle</button>
+                        <button className={btn} onClick={() => setOpen(false)} aria-label="Close">×</button>
+                    </div>
+
+                    <div className="border-b border-rule p-2">
+                        {ids ? (
+                            <>
+                                <Swatches ids={ids} cross className="mb-2 h-20 overflow-hidden rounded-sm" />
+                                <ul className="space-y-1">
+                                    {ids.map((id, i) => {
+                                        const c = colorById(id);
+                                        return (
+                                            <li key={i} className="flex items-center gap-2">
+                                                <span className="size-3 shrink-0 rounded-sm border border-rule" style={{ background: colorHex(id) }} />
+                                                <span className="font-serif text-[13px]">{c.name}</span>
+                                                <span className="truncate text-sub">{c.english}</span>
+                                                <span className="ml-auto text-sub">{colorHex(id)}</span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </>
+                        ) : (
+                            <p className="text-sub">The site's own palette. Pick one of Sanzo Wada's 348 combinations below.</p>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-1 border-b border-rule p-2">
+                        {FILTERS.map((f) => (
+                            <button
+                                key={f.size}
+                                className={`${btn} ${size === f.size ? "bg-ink/10" : ""}`}
+                                aria-pressed={size === f.size}
+                                onClick={() => setSize(f.size)}
+                            >
+                                {f.label}
+                            </button>
+                        ))}
+                        <button className={`${btn} ml-auto`} onClick={() => paletteStore.set(null)} disabled={current === null}>
+                            Original
+                        </button>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5 overflow-y-auto p-2">
+                        {list.map(({ n, ids: c }) => (
+                            <button
+                                key={n}
+                                ref={n === current ? selectedRef : undefined}
+                                onClick={() => paletteStore.set(n)}
+                                aria-pressed={n === current}
+                                aria-label={`Combination ${n}: ${describe(c)}`}
+                                title={`${pad(n)} · ${describe(c)}`}
+                                className={`cursor-pointer rounded-sm p-0.5 text-left ${n === current ? "ring-2 ring-ink" : "hover:ring-1 hover:ring-rule"}`}
+                            >
+                                <Swatches ids={c} cross className="h-9 overflow-hidden rounded-[2px]" />
+                                <span className="block pt-0.5 text-[10px] text-sub">{pad(n)}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            ) : (
+                <button
+                    className={`${btn} flex items-center gap-1.5 bg-paper/90`}
+                    onClick={() => setOpen(true)}
+                    aria-label="Change colour palette"
+                >
+                    {ids ? <Swatches ids={ids} className="h-3 w-8 overflow-hidden rounded-[2px]" /> : null}
+                    配色{current === null ? "" : ` ${pad(current)}`}
+                </button>
+            )}
+        </div>,
+        document.body,
+    );
+};
+
+export default PalettePicker;
