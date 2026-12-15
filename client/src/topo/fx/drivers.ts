@@ -2,36 +2,16 @@ import type { FxDriverFactory, FxMask, FxViewport } from "./types";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-/** Noise in [-0.5, 0.5) per point and time step, so jagged clip edges flicker with the shimmer. */
-function jitter(i: number, tick: number): number {
-    let h = (Math.imul(i, 374761393) + Math.imul(tick, 668265263)) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296 - 0.5;
-}
-
-/** Time step for flicker: `perSecond` changes a second; 0 holds still. */
-const flickerTick = (now: number, perSecond: number) => (perSecond > 0 ? Math.floor((now * perSecond) / 1000) : 0);
-
-/** clip-path keeping everything except the polygons in `holes` (each x,y pairs, px). */
-function holeClip(holes: number[][]): string {
-    // Each hole is reached from the corner and left the same way, so the connectors enclose nothing.
-    let out = "polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0";
-    for (const hole of holes) {
-        for (let i = 0; i < hole.length; i += 2) out += `, ${hole[i].toFixed(1)}px ${hole[i + 1].toFixed(1)}px`;
-        out += `, ${hole[0].toFixed(1)}px ${hole[1].toFixed(1)}px, 0 0`;
-    }
-    return out + ")";
-}
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------- wave: sweeps down the screen into the effect, and later back out ---------- */
+/* ---------- wave: sweeps down the page into the effect, and later back out ---------- */
 
 export type WaveSettings = {
     /** 0 only when played, 1 once after load, 2 repeatedly. */
     repeat: 0 | 1 | 2;
     /** Seconds after load before the first run. */
     delay: number;
-    /** Seconds for a sweep to cross the screen (both the sweep in and the sweep out). */
+    /** Seconds for a sweep to travel one screen height (both the sweep in and the sweep out). */
     sweep: number;
     /** Seconds each point stays fully transformed. Shorter than `sweep` makes a band. */
     stay: number;
@@ -39,21 +19,21 @@ export type WaveSettings = {
     rest: number;
     /** Height of the soft edge of each sweep (px). */
     edge: number;
-    /** Flicker changes per second at the edges; 0 holds still. */
-    flicker: number;
 };
 
 /**
- * Two fronts move down the screen at the same speed, `stay` seconds apart: the first turns each
- * point into the effect, the second turns it back. Repeats start every stay + rest seconds, so
- * every point spends `stay` as the effect and `rest` as normal; runs may overlap on screen.
+ * Two fronts move down the page from its top at the same speed, `stay` seconds apart: the first
+ * turns each point into the effect, the second turns it back. They're anchored to the page, so
+ * scrolling moves past them like any other content. Repeats start every stay + rest seconds, so
+ * every point spends `stay` as the effect and `rest` as normal; runs may overlap on the page.
  */
 export const waveDriver: FxDriverFactory<WaveSettings> = (S, wake) => {
     let t0 = -2; // -2 idle, -1 starting on the next frame, else the first run's start time
-    let timer = 0;
+    let timer = 0, v = 0;
     const auto = S.repeat > 0 && !reducedMotion();
     const repeat = auto && S.repeat === 2;
     const sweep = Math.max(0.2, S.sweep) * 1000, stay = Math.max(0, S.stay) * 1000, rest = Math.max(0, S.rest) * 1000;
+    const E = Math.max(1, S.edge);
 
     function run() {
         clearTimeout(timer);
@@ -68,13 +48,16 @@ export const waveDriver: FxDriverFactory<WaveSettings> = (S, wake) => {
         play: run,
         frame(now: number, view: FxViewport): FxMask | null {
             if (t0 === -2) return null;
-            if (t0 === -1) t0 = now;
-            const E = Math.max(1, S.edge), v = (view.h + E) / sweep; // px per ms
-            const length = sweep + stay; // the second front has left the screen
+            if (t0 === -1) {
+                t0 = now;
+                // Speed is fixed per start, so mobile toolbars resizing the screen don't make it jump.
+                v = (view.h + E) / sweep; // px per ms
+            }
+            const length = (view.pageH + E) / v + stay; // the second front has left the page
             // Keep runs far enough apart that their bands never touch.
             const period = repeat ? Math.max(stay + rest, stay + (2 * E) / v) : Infinity;
 
-            // Local times of runs still on screen, newest first.
+            // Local times of runs still on the page, newest first.
             const t = now - t0, k = repeat ? Math.floor(t / period) : 0;
             const runs: number[] = [];
             for (let j = k; j >= 0; j--) {
@@ -87,7 +70,7 @@ export const waveDriver: FxDriverFactory<WaveSettings> = (S, wake) => {
                     t0 = -2;
                     return null;
                 }
-                // Nothing on screen until the next run starts: sleep until then.
+                // Nothing on the page until the next run starts: sleep until then.
                 clearTimeout(timer);
                 timer = window.setTimeout(wake, Math.max(0, t0 + (k + 1) * period - now));
                 return null;
@@ -96,31 +79,16 @@ export const waveDriver: FxDriverFactory<WaveSettings> = (S, wake) => {
             const fronts = runs.map((tau) => [v * tau, v * (tau - stay)]); // [in, out] front positions
             let y0 = Infinity, y1 = -Infinity;
             for (const [a, b] of fronts) {
-                y0 = Math.min(y0, b);
+                y0 = Math.min(y0, b - E);
                 y1 = Math.max(y1, a);
             }
-            const tick = flickerTick(now, S.flicker);
             return {
                 amount(_x, y) {
                     let m = 0;
-                    for (const [a, b] of fronts) m = Math.max(m, clamp01((a - y) / E) - clamp01((b - y) / E));
+                    for (const [a, b] of fronts) m = Math.max(m, smooth(clamp01((a - y) / E)) - smooth(clamp01((b - y) / E)));
                     return m;
                 },
-                bounds: { x0: 0, y0: Math.max(0, y0), x1: view.w, y1: Math.min(view.h, y1) },
-                // Hide the lines where the effect has taken over (amount > ½), along jagged, flickering cuts.
-                clip(ox, oy) {
-                    const amp = Math.min(E * 0.3, 40), seg = 24, n = Math.ceil(view.w / seg) + 1;
-                    const holes: number[][] = [];
-                    fronts.forEach(([a, b], r) => {
-                        const top = Math.max(-E, b - E / 2), bottom = Math.min(view.h + E, a - E / 2);
-                        if (bottom <= top) return;
-                        const hole: number[] = [];
-                        for (let i = 0; i <= n; i++) hole.push(ox + i * seg, oy + top + amp * jitter(i + r * 9001, tick));
-                        for (let i = n; i >= 0; i--) hole.push(ox + i * seg, oy + bottom + amp * jitter(i + 5000 + r * 9001, tick));
-                        holes.push(hole);
-                    });
-                    return holes.length ? holeClip(holes) : "";
-                },
+                bounds: { x0: 0, y0: Math.max(0, y0), x1: view.pageW, y1: Math.min(view.pageH, y1) },
             };
         },
         dispose() {
@@ -134,12 +102,10 @@ export const waveDriver: FxDriverFactory<WaveSettings> = (S, wake) => {
 export type HoverSettings = {
     /** Radius of the spotlight (px); the outer 40% is the transition. */
     radius: number;
-    /** Flicker changes per second at the edge; 0 holds still. */
-    flicker: number;
 };
 
 export const hoverDriver: FxDriverFactory<HoverSettings> = (S, wake) => {
-    let x = -1e4, y = -1e4, tx = x, ty = y; // eased position and target
+    let x = -1e4, y = -1e4, tx = x, ty = y; // eased position and target, in client px
     let level = 0, inside = false, last = 0;
 
     const move = (e: PointerEvent) => {
@@ -167,7 +133,7 @@ export const hoverDriver: FxDriverFactory<HoverSettings> = (S, wake) => {
     return {
         start() {},
         play() {},
-        frame(now: number): FxMask | null {
+        frame(now: number, view: FxViewport): FxMask | null {
             const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
             last = now;
             level = clamp01(level + (inside ? dt * 4 : -dt * 2.5));
@@ -178,23 +144,14 @@ export const hoverDriver: FxDriverFactory<HoverSettings> = (S, wake) => {
                 last = 0;
                 return null;
             }
-            const R = Math.max(10, S.radius), r0 = R * 0.6, lv = level, cx = x, cy = y;
+            // The pointer is on the screen, so the spot follows it as the page scrolls underneath.
+            const R = Math.max(10, S.radius), r0 = R * 0.6, lv = level, cx = x + view.left, cy = y + view.top;
             return {
                 amount(px, py) {
                     const d = Math.hypot(px - cx, py - cy);
-                    return d >= R ? 0 : lv * (d <= r0 ? 1 : (R - d) / (R - r0));
+                    return d >= R ? 0 : lv * (d <= r0 ? 1 : smooth((R - d) / (R - r0)));
                 },
                 bounds: { x0: cx - R, y0: cy - R, x1: cx + R, y1: cy + R },
-                clip(ox, oy) {
-                    if (lv < 0.5) return "";
-                    const tick = flickerTick(now, S.flicker), rc = (r0 + R) / 2, amp = (R - r0) * 0.6, n = 40;
-                    const hole: number[] = [];
-                    for (let i = 0; i < n; i++) {
-                        const t = (i / n) * Math.PI * 2, r = rc + amp * jitter(i, tick);
-                        hole.push(cx + ox + r * Math.cos(t), cy + oy + r * Math.sin(t));
-                    }
-                    return holeClip([hole]);
-                },
             };
         },
         dispose() {
@@ -203,3 +160,6 @@ export const hoverDriver: FxDriverFactory<HoverSettings> = (S, wake) => {
         },
     };
 };
+
+/** Smoothstep, so the spot's edge has no visible rim. */
+const smooth = (t: number) => t * t * (3 - 2 * t);

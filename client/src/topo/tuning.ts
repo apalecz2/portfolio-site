@@ -122,7 +122,7 @@ export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
                 hint: "Play only: just the Play button. Once: a wave after load. Repeat: a wave every few seconds. Hover: follows the pointer.",
             },
             { key: "fxDelay", label: "Wave: delay after load (s)", min: 0, max: 10, step: 0.1 },
-            { key: "fxSweep", label: "Wave: sweep time (s)", min: 0.5, max: 40, step: 0.5, hint: "time for each sweep (in, and back out) to cross the screen; longer is calmer" },
+            { key: "fxSweep", label: "Wave: sweep time (s)", min: 0.5, max: 40, step: 0.5, hint: "time for each sweep (in, and back out) to travel one screen height down the page; longer is calmer" },
             { key: "fxStay", label: "Wave: time as effect (s)", min: 0, max: 120, step: 0.5, hint: "how long each point stays transformed; shorter than the sweep time makes a passing band" },
             { key: "fxRestMatch", label: "Wave: time as normal", min: 0, max: 1, step: 1, options: ["Custom", "Same as effect"], hint: "when repeating" },
             { key: "fxRest", label: "Wave: time as normal (s)", min: 0, max: 300, step: 1, hint: "how long each point stays normal between repeats" },

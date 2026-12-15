@@ -14,9 +14,8 @@ export function fxFromParams(P: TopoParams): FxSettings {
             stay: P.fxStay,
             rest: P.fxRestMatch > 0 ? P.fxStay : P.fxRest,
             edge: P.fxEdge,
-            flicker: P.fxFlicker,
         },
-        hover: { radius: P.fxRadius, flicker: P.fxFlicker },
+        hover: { radius: P.fxRadius },
         ascii: {
             size: P.fxAsciiSize,
             density: P.fxAsciiDensity,

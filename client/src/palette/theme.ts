@@ -109,12 +109,29 @@ export function deriveThemes(ids: readonly number[], backdrop: Backdrop = DEFAUL
     };
 }
 
+const decls = (t: Theme) => TOKENS.map((k) => `--color-${k}:${t[k]};`).join("");
+const css = (light: Theme, dark: Theme) => `:root{${decls(light)}}:root.new-dark{${decls(dark)}}`;
+
 /** CSS that overrides the theme tokens; unlayered, so it wins over Tailwind's @theme values. */
 export function themeCss(ids: readonly number[], backdrop: Backdrop = DEFAULT_BACKDROP): string {
     const { light, dark } = deriveThemes(ids, backdrop);
-    const decls = (t: Theme) => TOKENS.map((k) => `--color-${k}:${t[k]};`).join("");
-    return `:root{${decls(light)}}:root.new-dark{${decls(dark)}}`;
+    return css(light, dark);
 }
+
+/**
+ * The site's palette when nothing is picked: a different combination per mode.
+ * index.css carries the same values so a first visit paints correctly before any script runs.
+ */
+export const DEFAULTS = {
+    light: { n: 338, backdrop: { source: "auto", strength: 0.85 } },
+    dark: { n: 286, backdrop: { source: "auto", strength: 0.05 } },
+} as const satisfies Record<"light" | "dark", { n: number; backdrop: Backdrop }>;
+
+const defaultCss = () =>
+    css(
+        deriveThemes(COMBINATIONS[DEFAULTS.light.n - 1], DEFAULTS.light.backdrop).light,
+        deriveThemes(COMBINATIONS[DEFAULTS.dark.n - 1], DEFAULTS.dark.backdrop).dark,
+    );
 
 // ---- Selected combination + backdrop: persisted, applied as a <style> element, observable from React ----
 
@@ -151,20 +168,16 @@ const listeners = new Set<() => void>();
 function apply({ n, backdrop }: PaletteState) {
     let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
     localStorage.setItem(BACKDROP_KEY, JSON.stringify(backdrop));
-    if (n === null) {
-        el?.remove();
-        localStorage.removeItem(KEY);
-        localStorage.removeItem(CSS_KEY);
-        return;
-    }
-    const css = themeCss(COMBINATIONS[n - 1], backdrop);
+    // No pick: the per-mode defaults (derived here too, so they can't drift from the derivation).
+    const css = n === null ? defaultCss() : themeCss(COMBINATIONS[n - 1], backdrop);
+    if (n === null) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, String(n));
     if (!el) {
         el = document.createElement("style");
         el.id = STYLE_ID;
         document.head.appendChild(el);
     }
     el.textContent = css;
-    localStorage.setItem(KEY, String(n));
     localStorage.setItem(CSS_KEY, css);
 }
 
@@ -179,7 +192,7 @@ function update(next: PaletteState) {
 
 export const paletteStore = {
     get: () => state,
-    /** Select combination `n` (1–348), or `null` for the site's original palette. */
+    /** Select combination `n` (1–348), or `null` for the site's defaults (see DEFAULTS). */
     set(n: number | null) {
         // A specific colour only means something within its own combination; auto / plain and the strength carry over.
         const backdrop = typeof state.backdrop.source === "number" ? { ...state.backdrop, source: "auto" as const } : state.backdrop;

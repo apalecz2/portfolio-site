@@ -103,14 +103,14 @@ export function asciiLook(S: AsciiSettings): FxLook {
             const lvl = (v: number) => (v < sea ? -1 : Math.floor((v - sea) / step));
             const tick = flickerTick(time, S.flicker);
             const b = mask.bounds;
-            const i0 = Math.floor((left + b.x0) / cw), i1 = Math.ceil((left + b.x1) / cw);
-            const j0 = Math.floor((top + b.y0) / ch), j1 = Math.ceil((top + b.y1) / ch);
+            const i0 = Math.floor(b.x0 / cw), i1 = Math.ceil(b.x1 / cw);
+            const j0 = Math.floor(b.y0 / ch), j1 = Math.ceil(b.y1 / ch);
 
             for (let j = j0; j < j1; j++) {
-                const y = j * ch, vy = y + ch / 2 - top;
+                const y = j * ch, cy = y + ch / 2;
                 for (let i = i0; i < i1; i++) {
                     const x = i * cw;
-                    const a = mask.amount(x + cw / 2 - left, vy);
+                    const a = mask.amount(x + cw / 2, cy);
                     if (a <= 0 || !revealed(a, i, j, tick, shimmer)) continue;
 
                     const h00 = h(x, y), h10 = h(x + cw, y), h01 = h(x, y + ch), h11 = h(x + cw, y + ch);
@@ -198,6 +198,7 @@ function packInk(ink: string): number {
         g.fillRect(0, 0, 1, 1);
         const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
         v = ((255 << 24) | (b << 16) | (gr << 8) | r) >>> 0;
+        if (inkCache.size > 16) inkCache.clear(); // colours only pile up during theme transitions
         inkCache.set(ink, v);
     }
     return v;
@@ -215,8 +216,8 @@ export function ditherLook(S: DitherSettings): FxLook {
     return {
         draw({ ctx, source, mask: m, left, top, dpr, ink, time }: FxFrame) {
             const b = m.bounds;
-            const X0 = Math.floor((left + b.x0) / ps), X1 = Math.ceil((left + b.x1) / ps);
-            const Y0 = Math.floor((top + b.y0) / ps), Y1 = Math.ceil((top + b.y1) / ps);
+            const X0 = Math.floor(b.x0 / ps), X1 = Math.ceil(b.x1 / ps);
+            const Y0 = Math.floor(b.y0 / ps), Y1 = Math.ceil(b.y1 / ps);
             const w = X1 - X0, hgt = Y1 - Y0;
             if (w <= 0 || hgt <= 0) return;
             if (!image || image.width !== w || image.height !== hgt) {
@@ -235,10 +236,10 @@ export function ditherLook(S: DitherSettings): FxLook {
             const tick = flickerTick(time, S.flicker);
 
             for (let py = 0; py < hgt; py++) {
-                const gy = Y0 + py, y = gy * ps + ps / 2, vy = y - top;
+                const gy = Y0 + py, y = gy * ps + ps / 2;
                 for (let px = 0; px < w; px++) {
                     const gx = X0 + px, x = gx * ps + ps / 2;
-                    const a = m.amount(x - left, vy);
+                    const a = m.amount(x, y);
                     if (a <= 0) continue;
                     const v0 = h(x, y);
                     if (v0 <= sea) continue;

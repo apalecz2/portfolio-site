@@ -138,10 +138,32 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
     const fxKey = fxSig(P);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the effect's own settings
     const fx = useMemo(() => fxFromParams(P), [fxKey]);
-    const source = useMemo<FxSource | null>(
-        () => (out?.field ? { field: out.field, sea: P.seaLevel, step: P.interval, every: Math.max(1, Math.round(P.indexEvery)) } : null),
-        [out, P.seaLevel, P.interval, P.indexEvery],
-    );
+    const source = useMemo<FxSource | null>(() => {
+        if (!out?.field) return null;
+        const bands = out.bands, H = out.H, minorW = P.strokeWidth, indexW = P.indexWidth;
+        const paths = new Map<number, [Path2D | null, Path2D | null]>(); // built as first needed
+        return {
+            field: out.field,
+            sea: P.seaLevel,
+            step: P.interval,
+            every: Math.max(1, Math.round(P.indexEvery)),
+            // The same paths as the <svg>, for the effect to crossfade from.
+            paint(ctx, r, ink) {
+                ctx.strokeStyle = ink;
+                ctx.lineJoin = ctx.lineCap = "round";
+                const pad = Math.max(minorW, indexW) + 8; // smoothed curves overshoot their points a little
+                for (const b of bands) {
+                    if (b.y > r.y1 + pad || (b.y1 ?? H) < r.y0 - pad) continue;
+                    let p = paths.get(b.y);
+                    if (!p) paths.set(b.y, (p = [b.minor ? new Path2D(b.minor) : null, b.index ? new Path2D(b.index) : null]));
+                    ctx.lineWidth = minorW;
+                    if (p[0]) ctx.stroke(p[0]);
+                    ctx.lineWidth = indexW;
+                    if (p[1]) ctx.stroke(p[1]);
+                }
+            },
+        };
+    }, [out, P.seaLevel, P.interval, P.indexEvery, P.strokeWidth, P.indexWidth]);
     const lineOpacity = `calc(var(--topo-opacity) * ${P.opacity})`;
 
     // Rebuild whenever the shape-affecting parameters change (only ever in dev).

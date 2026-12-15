@@ -14,6 +14,29 @@ const Header: React.FC = () => {
         document.documentElement.classList.contains("new-dark")
     );
     const ref = useRef<HTMLElement | null>(null);
+    const grainRef = useRef<HTMLDivElement | null>(null);
+
+    // The paper grain scrolls with the page, but the header is sticky: offset its copy of the
+    // grain by its distance from the page root so the two line up seamlessly.
+    useLayoutEffect(() => {
+        const el = ref.current;
+        const grain = grainRef.current;
+        const root = el?.closest("#top");
+        if (!el || !grain || !root) return;
+        // Scroll events already fire once per frame; aligning in the handler avoids a frame of lag.
+        const align = () => {
+            const a = el.getBoundingClientRect();
+            const b = root.getBoundingClientRect();
+            grain.style.backgroundPosition = `${b.left - a.left}px ${b.top - a.top}px`;
+        };
+        align();
+        window.addEventListener("scroll", align, { passive: true });
+        window.addEventListener("resize", align);
+        return () => {
+            window.removeEventListener("scroll", align);
+            window.removeEventListener("resize", align);
+        };
+    }, []);
 
     // Publish the header height so anchored sections scroll to just below it.
     useLayoutEffect(() => {
@@ -36,7 +59,7 @@ const Header: React.FC = () => {
 
     return (
         <header ref={ref} className="sticky top-0 z-30 bg-paper">
-            <div aria-hidden="true" className="paper absolute inset-0" />
+            <div ref={grainRef} aria-hidden="true" className="paper absolute inset-0" />
             <div className="relative mx-auto max-w-[1240px] px-[clamp(20px,4vw,48px)] pt-4 sm:pt-7">
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-1 border-b border-rule pb-2 sm:pb-[18px]">
                     <a

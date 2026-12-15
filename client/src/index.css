@@ -3,23 +3,23 @@
 /* Theme toggle: "new-dark" on <html> selects the darkroom tone (index.html sets it before paint). */
 @custom-variant dark (&:where(.new-dark, .new-dark *));
 
-/* Paper tone (light) — "Plum & Sage" palette from the topographic design */
+/* Paper tone (light) — Wada combination 338 at 85% tint (DEFAULTS in src/palette/theme.ts derives the same values at runtime) */
 @theme {
-    --color-paper: #E7E5DF;
-    --color-ink: #23211D;
-    --color-sub: #57534B;
-    --color-rule: rgba(35, 33, 29, 0.2);
-    --color-on-accent: #F2F0EB;
-    --color-accent: #6B3A5E;
-    --color-accent-2: #3F5E49;
-    --color-accent-3: #73552B;
+    --color-paper: #F0E7DD;
+    --color-ink: #13201A;
+    --color-sub: #5A6760;
+    --color-rule: rgba(19, 32, 26, 0.2);
+    --color-on-accent: #F0E7DD;
+    --color-accent: #990A19;
+    --color-accent-2: #905C00;
+    --color-accent-3: #00422A;
 
     --font-serif: "EB Garamond", Georgia, serif;
     --font-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
     --font-mono: "Courier Prime", "Courier New", monospace;
 }
 
-/* Darkroom tone (dark) */
+/* Darkroom tone (dark) — Wada combination 286 at 5% tint */
 @layer theme {
     :root,
     :host {
@@ -27,14 +27,14 @@
         --topo-opacity: 0.44;
 
         @variant dark {
-            --color-paper: #151513;
-            --color-ink: #E7E0D1;
-            --color-sub: #A69D8B;
-            --color-rule: rgba(231, 224, 209, 0.18);
-            --color-on-accent: #14120F;
-            --color-accent: #CFA0C2;
-            --color-accent-2: #9FC2A8;
-            --color-accent-3: #D2AE78;
+            --color-paper: #0D0D0E;
+            --color-ink: #EEDFCC;
+            --color-sub: #8B8278;
+            --color-rule: rgba(238, 223, 204, 0.18);
+            --color-on-accent: #0D0D0E;
+            --color-accent: #F9A200;
+            --color-accent-2: #D05935;
+            --color-accent-3: #0A8D80;
 
             --paper-texture-opacity: 0.42;
         }
@@ -62,11 +62,10 @@ body {
     }
 }
 
-/* Paper grain. Fixed attachment keeps the root overlay and the sticky header's copy aligned. */
+/* Paper grain. Scrolls with the page; the sticky header shifts its copy to stay aligned (see Header). */
 .paper {
     background-image: url(/topo/paper.png);
     background-size: 512px 512px;
-    background-attachment: fixed;
     opacity: var(--paper-texture-opacity);
     mix-blend-mode: soft-light;
     pointer-events: none;

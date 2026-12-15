@@ -121,7 +121,8 @@ export type TopoField = { x0: number; y0: number; nx: number; ny: number; cell: 
 
 export type Island = { id: number; cx: number; cy: number; a: number; b: number };
 
-export type TopoBand = { y: number; minor: string; index: string };
+/** `y1` is the lowest point any of the band's contours reach (they may run past the band). */
+export type TopoBand = { y: number; y1?: number; minor: string; index: string };
 
 export type TopoOutput = {
     W: number;
@@ -727,7 +728,7 @@ export function buildTopo({ W, H, vh, text, rules, params: P, wantField }: TopoI
     const data = heightfield(g, Dtext, islands, P, s);
 
     const nBands = Math.max(1, Math.ceil(H / BAND));
-    const writers = Array.from({ length: nBands }, () => ({ minor: new PathWriter(), index: new PathWriter() }));
+    const writers = Array.from({ length: nBands }, () => ({ minor: new PathWriter(), index: new PathWriter(), y1: 0 }));
     const step = Math.max(0.005, P.interval);
     const every = Math.max(1, Math.round(P.indexEvery));
     const smooth = Math.round(P.smoothing);
@@ -738,16 +739,20 @@ export function buildTopo({ W, H, vh, text, rules, params: P, wantField }: TopoI
         tracer.trace(level, (raw) => {
             const pts = simplify(smooth > 0 ? relax(raw, smooth) : raw, P.simplify);
             if (pts.length < 6 || perimeter(pts) < P.minLoop) return;
-            let minY = Infinity;
-            for (let i = 1; i < pts.length; i += 2) if (pts[i] < minY) minY = pts[i];
+            let minY = Infinity, maxY = -Infinity;
+            for (let i = 1; i < pts.length; i += 2) {
+                if (pts[i] < minY) minY = pts[i];
+                if (pts[i] > maxY) maxY = pts[i];
+            }
             const band = writers[Math.min(nBands - 1, Math.max(0, Math.floor(minY / BAND)))];
+            band.y1 = Math.max(band.y1, maxY);
             const w = k % every === 0 ? band.index : band.minor;
             if (smooth > 0) writeSmooth(w, pts);
             else writeLines(w, pts);
             points += pts.length / 2;
         });
     }
-    const bands = writers.map((w, i) => ({ y: i * BAND, minor: w.minor.s, index: w.index.s })).filter((b) => b.minor || b.index);
+    const bands = writers.map((w, i) => ({ y: i * BAND, y1: Math.ceil(w.y1), minor: w.minor.s, index: w.index.s })).filter((b) => b.minor || b.index);
     let field: TopoField | undefined;
     if (wantField) {
         const bytes = new Uint8Array(data.length);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { COMBINATIONS, colorById } from "../palette/wada";
-import { COMBINATION_COUNT, colorHex, paletteStore, usePalette, type Backdrop } from "../palette/theme";
+import { COMBINATION_COUNT, DEFAULTS, colorHex, paletteStore, usePalette, type Backdrop } from "../palette/theme";
 
 const pad = (n: number) => String(n).padStart(3, "0");
 const describe = (ids: readonly number[]) => ids.map((id) => colorById(id).name).join(" · ");
@@ -138,7 +138,7 @@ const PalettePicker: React.FC = () => {
                     className="flex max-h-[85vh] w-[min(20rem,calc(100vw-1.5rem))] flex-col rounded-md border border-rule bg-paper/95 shadow-lg backdrop-blur outline-none"
                 >
                     <div className="flex items-center gap-1.5 border-b border-rule p-2">
-                        <strong className="mr-auto">配色 {current === null ? "Original" : `No. ${pad(current)}`}</strong>
+                        <strong className="mr-auto">配色 {current === null ? "Default" : `No. ${pad(current)}`}</strong>
                         <button className={btn} onClick={() => step(-1)} aria-label="Previous combination">←</button>
                         <button className={btn} onClick={() => step(1)} aria-label="Next combination">→</button>
                         <button className={btn} onClick={shuffle}>Shuffle</button>
@@ -165,7 +165,21 @@ const PalettePicker: React.FC = () => {
                                 <BackdropControls ids={ids} backdrop={backdrop} btn={btn} />
                             </>
                         ) : (
-                            <p className="text-sub">The site's own palette. Pick one of Sanzo Wada's 348 combinations below.</p>
+                            <div className="space-y-1.5">
+                                {(["light", "dark"] as const).map((mode) => {
+                                    const d = DEFAULTS[mode];
+                                    return (
+                                        <div key={mode} className="flex items-center gap-2">
+                                            <Swatches ids={COMBINATIONS[d.n - 1]} className="h-4 w-14 overflow-hidden rounded-[2px]" />
+                                            <span>
+                                                {mode === "light" ? "Light" : "Dark"}: No. {pad(d.n)}
+                                            </span>
+                                            <span className="ml-auto text-sub">{Math.round(d.backdrop.strength * 100)}% tint</span>
+                                        </div>
+                                    );
+                                })}
+                                <p className="text-sub">The site's defaults. Pick one of Sanzo Wada's 348 combinations below to use it in both modes.</p>
+                            </div>
                         )}
                     </div>
 
@@ -181,7 +195,7 @@ const PalettePicker: React.FC = () => {
                             </button>
                         ))}
                         <button className={`${btn} ml-auto`} onClick={() => paletteStore.set(null)} disabled={current === null}>
-                            Original
+                            Default
                         </button>
                     </div>
 
