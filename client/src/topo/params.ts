@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import published from "virtual:topo-published";
 
 /**
  * Every knob of the procedural topography. Distances are in CSS px unless noted;
@@ -73,6 +74,7 @@ export type TopoParams = {
     indexEvery: number;
     cell: number;
     smoothing: number;
+    simplify: number;
     minLoop: number;
 
     // Style
@@ -142,6 +144,7 @@ export const DEFAULT_PARAMS: TopoParams = {
     indexEvery: 4,
     cell: 4,
     smoothing: 2,
+    simplify: 0.5,
     minLoop: 40,
 
     strokeWidth: 0.7,
@@ -151,150 +154,35 @@ export const DEFAULT_PARAMS: TopoParams = {
 };
 
 export type ParamKey = keyof TopoParams;
-export type ParamSpec = {
-    key: ParamKey;
-    label: string;
-    min: number;
-    max: number;
-    step: number;
-    hint?: string;
-    /** Render as a set of choices instead of a slider; values are 0..n-1. */
-    options?: string[];
-};
-
-/** Control definitions for the tuner, grouped. */
-export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
-    {
-        name: "Placement",
-        params: [
-            { key: "seed", label: "Seed", min: 0, max: 9999, step: 1 },
-            {
-                key: "placement", label: "Mode", min: 0, max: 2, step: 1, options: ["Auto", "Margins", "Whitespace"],
-                hint: "Margins: side gutters, may bleed off-screen. Whitespace: any open space, fully on screen. Auto: whitespace below the width threshold.",
-            },
-            { key: "autoBelow", label: "Auto: whitespace below", min: 320, max: 2400, step: 10, hint: "viewport width (px)" },
-            { key: "maxIslands", label: "Max islands", min: 0, max: 80, step: 1 },
-            { key: "sizeMin", label: "Size min", min: 60, max: 600, step: 10 },
-            { key: "sizeMax", label: "Size max", min: 60, max: 800, step: 10 },
-            { key: "aspect", label: "Aspect spread", min: 1, max: 3, step: 0.05, hint: "max width/height ratio by choice" },
-            { key: "islandGap", label: "Margins: island spacing", min: 0, max: 400, step: 5 },
-            { key: "minSize", label: "Whitespace: min size", min: 30, max: 300, step: 5, hint: "smallest island worth drawing" },
-            { key: "maxAspect", label: "Whitespace: max stretch", min: 1, max: 6, step: 0.1, hint: "how long an island may get to fill a strip" },
-            { key: "perScreen", label: "Whitespace: per screen", min: 0.5, max: 10, step: 0.5, hint: "max islands within one viewport height; biggest spaces win" },
-            { key: "spacing", label: "Whitespace: spacing", min: 0, max: 600, step: 10, hint: "min gap between islands (px)" },
-            { key: "edgeMargin", label: "Whitespace: screen margin", min: -100, max: 80, step: 2, hint: "negative lets islands bleed off-screen" },
-            { key: "gapSameNarrow", label: "Margins: same-side gap (narrow)", min: 0, max: 1200, step: 10 },
-            { key: "gapSameWide", label: "Margins: same-side gap (wide)", min: 0, max: 1200, step: 10 },
-            { key: "gapAnyNarrow", label: "Margins: any-side gap (narrow)", min: 0, max: 800, step: 10 },
-            { key: "gapAnyWide", label: "Margins: any-side gap (wide)", min: 0, max: 800, step: 10 },
-            { key: "narrowAt", label: "Margins: narrow width", min: 320, max: 2400, step: 10 },
-            { key: "wideAt", label: "Margins: wide width", min: 320, max: 3200, step: 10 },
-            { key: "band", label: "Margins: band", min: 0.1, max: 0.5, step: 0.01, hint: "fraction of width per side" },
-            { key: "bleed", label: "Margins: edge bleed", min: 0, max: 0.9, step: 0.05, hint: "how far off-screen" },
-        ],
-    },
-    {
-        name: "Text clearance",
-        params: [
-            { key: "textClear", label: "Clearance", min: 0, max: 120, step: 1, hint: "no lines this close to text (px)" },
-            { key: "textFade", label: "Fade", min: 0, max: 120, step: 1, hint: "terrain ramps up over this distance" },
-            { key: "textJitter", label: "Edge jitter", min: 0, max: 40, step: 1, hint: "organic wobble on the clearance edge" },
-            { key: "textMerge", label: "Merge gaps", min: 0, max: 120, step: 2, hint: "treat gaps narrower than ~2Ã— this between text as part of the block" },
-            { key: "avoidRules", label: "Avoid divider lines", min: 0, max: 1, step: 1, options: ["No", "Yes"] },
-        ],
-    },
-    {
-        name: "Connection",
-        params: [
-            { key: "connect", label: "Connectedness", min: 0, max: 1, step: 0.01, hint: "0 isolated islands â†’ 1 land everywhere" },
-            { key: "continentFreq", label: "Continent frequency", min: 0.02, max: 1.5, step: 0.01 },
-            { key: "continentHeight", label: "Continent height", min: 0.05, max: 1, step: 0.01, hint: "plains vs. island peaks" },
-            { key: "reach", label: "Reach", min: 0, max: 4, step: 0.05, hint: "keep connecting land within this many island-sizes of an island (0 = anywhere); relaxes as connectedness nears 1" },
-            { key: "continentSoft", label: "Continent softness", min: 0.01, max: 0.5, step: 0.01 },
-        ],
-    },
-    {
-        name: "Shape",
-        params: [
-            { key: "lobesMin", label: "Lobes min", min: 1, max: 6, step: 1 },
-            { key: "lobesMax", label: "Lobes max", min: 1, max: 8, step: 1 },
-            { key: "lobeSpread", label: "Lobe spread", min: 0, max: 0.6, step: 0.01 },
-            { key: "lobeSize", label: "Lobe size", min: 0.08, max: 0.4, step: 0.005 },
-            { key: "falloff", label: "Falloff power", min: 0.3, max: 3, step: 0.05 },
-            { key: "coastWarp", label: "Coast warp", min: 0, max: 0.3, step: 0.005 },
-            { key: "coastFreq", label: "Coast frequency", min: 0.1, max: 4, step: 0.05 },
-        ],
-    },
-    {
-        name: "Terrain",
-        params: [
-            { key: "frequency", label: "Frequency", min: 0.1, max: 4, step: 0.05 },
-            { key: "octaves", label: "Octaves", min: 1, max: 8, step: 1 },
-            { key: "lacunarity", label: "Lacunarity", min: 1.2, max: 3.5, step: 0.05 },
-            { key: "gain", label: "Gain", min: 0.1, max: 0.9, step: 0.01 },
-            { key: "ridge", label: "Ridged mix", min: 0, max: 1, step: 0.01 },
-            { key: "warp", label: "Domain warp", min: 0, max: 3, step: 0.05 },
-            { key: "warpFreq", label: "Warp frequency", min: 0.05, max: 3, step: 0.05 },
-            { key: "relief", label: "Relief", min: 0, max: 1, step: 0.01, hint: "terrain vs. smooth dome" },
-            { key: "sharpness", label: "Sharpness", min: 0.4, max: 3, step: 0.05 },
-            { key: "elevationMin", label: "Min island elevation", min: 0.1, max: 1, step: 0.01 },
-        ],
-    },
-    {
-        name: "Contours",
-        params: [
-            { key: "seaLevel", label: "Sea level", min: 0.01, max: 0.5, step: 0.005 },
-            { key: "interval", label: "Interval", min: 0.02, max: 0.3, step: 0.002 },
-            { key: "indexEvery", label: "Index every", min: 1, max: 10, step: 1 },
-            { key: "cell", label: "Grid cell (px)", min: 2, max: 12, step: 0.5, hint: "lower = finer, slower" },
-            { key: "smoothing", label: "Smoothing passes", min: 0, max: 4, step: 1 },
-            { key: "minLoop", label: "Min loop length", min: 0, max: 200, step: 2 },
-        ],
-    },
-    {
-        name: "Style",
-        params: [
-            { key: "strokeWidth", label: "Stroke", min: 0.2, max: 3, step: 0.05 },
-            { key: "indexWidth", label: "Index stroke", min: 0.2, max: 4, step: 0.05 },
-            { key: "opacity", label: "Opacity Ã—", min: 0, max: 2, step: 0.05 },
-            { key: "debug", label: "Show obstacles", min: 0, max: 1, step: 1, options: ["Off", "On"] },
-        ],
-    },
-];
 
 /** Parameters that only change how lines are drawn, not where they are. */
 export const STYLE_KEYS = new Set<ParamKey>(["strokeWidth", "indexWidth", "opacity", "debug"]);
 
-/** The tuner shows in dev, or on any build with ?topo in the URL. */
-const query = typeof location !== "undefined" ? new URLSearchParams(location.search) : null;
-export const TUNER_ENABLED = import.meta.env.DEV || !!query?.has("topo");
+/** The tuner exists only in development builds; production serves the published preset. */
+export const TUNER_ENABLED = import.meta.env.DEV;
+
+/** Defaults with the published preset (saved from the tuner into src/topo/saved.json) applied. */
+export const BASE_PARAMS: TopoParams = { ...DEFAULT_PARAMS, ...pick(published) };
+
+function pick(v: unknown): Partial<TopoParams> {
+    if (!v || typeof v !== "object") return {};
+    return Object.fromEntries(Object.entries(v).filter(([k, x]) => k in DEFAULT_PARAMS && typeof x === "number")) as Partial<TopoParams>;
+}
 
 const STORAGE_KEY = "topo-params";
 
-/** ?topo={"connect":1} overrides values for this visit (handy for sharing a configuration). */
-function fromUrl(): Partial<TopoParams> {
-    const raw = query?.get("topo");
-    if (!raw) return {};
-    try {
-        const v = JSON.parse(raw);
-        return v && typeof v === "object" ? v : {};
-    } catch {
-        return {};
-    }
-}
-
+/** Dev: last session's tuning, with ?topo={"connect":1} overriding values for this visit. */
 function load(): TopoParams {
-    if (!TUNER_ENABLED) return DEFAULT_PARAMS;
-    let saved: Partial<TopoParams> = {};
+    if (!TUNER_ENABLED) return { ...BASE_PARAMS, debug: 0 };
+    let saved: unknown = null, url: unknown = null;
     try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) saved = JSON.parse(raw);
+        saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        const raw = new URLSearchParams(location.search).get("topo");
+        if (raw) url = JSON.parse(raw);
     } catch {
         /* ignore */
     }
-    // Drop keys from older versions so they don't linger in storage.
-    const known = Object.fromEntries(Object.entries({ ...saved, ...fromUrl() }).filter(([k]) => k in DEFAULT_PARAMS));
-    return { ...DEFAULT_PARAMS, ...known };
+    return { ...BASE_PARAMS, ...pick(saved), ...pick(url) };
 }
 
 let state = load();
@@ -308,10 +196,9 @@ export const topoStore = {
         if (TUNER_ENABLED) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         emit();
     },
-    reset() {
-        state = DEFAULT_PARAMS;
-        if (TUNER_ENABLED) localStorage.removeItem(STORAGE_KEY);
-        emit();
+    /** Replace everything (keeps debug as is). */
+    replace(next: TopoParams) {
+        topoStore.set({ ...next, debug: state.debug });
     },
     subscribe(l: () => void) {
         listeners.add(l);

@@ -116,7 +116,18 @@ export type TopoInput = {
 
 export type Island = { id: number; cx: number; cy: number; a: number; b: number };
 
-export type TopoOutput = { W: number; H: number; minor: string; index: string; islands: Island[]; mode: "margins" | "whitespace"; ms: number };
+export type TopoBand = { y: number; minor: string; index: string };
+
+export type TopoOutput = {
+    W: number;
+    H: number;
+    /** Contours grouped by the horizontal band they start in, minor and index lines separately. */
+    bands: TopoBand[];
+    islands: Island[];
+    mode: "margins" | "whitespace";
+    points: number;
+    ms: number;
+};
 
 type Grid = { x0: number; y0: number; nx: number; ny: number; cell: number };
 
@@ -458,72 +469,152 @@ const SEGS: number[][][] = [
     [[2, 3]], [[0, 2]], [], [[1, 2]], [[1, 3]], [[0, 1]], [[3, 0]], [],
 ];
 
-function contour(g: Grid, data: Float32Array, level: number): number[][] {
-    const { x0, y0, nx, ny, cell } = g;
-    const adj = new Map<number, number[]>();
-    const link = (e1: number, e2: number) => {
-        const a = adj.get(e1);
-        if (a) a.push(e2); else adj.set(e1, [e2]);
-        const b = adj.get(e2);
-        if (b) b.push(e1); else adj.set(e2, [e1]);
-    };
+/**
+ * Traces every iso-line at each level. Edge adjacency lives in flat typed arrays reused
+ * across levels (only touched entries are reset), and rows that can't cross a level are
+ * skipped outright, so the sea and text clearings cost almost nothing.
+ */
+class Tracer {
+    private nbA: Int32Array;
+    private nbB: Int32Array;
+    private seen: Uint8Array;
+    private touched: number[] = [];
+    private rowMax: Float32Array;
+    private g: Grid;
+    private data: Float32Array;
 
-    for (let j = 0; j < ny - 1; j++) {
-        for (let i = 0; i < nx - 1; i++) {
-            const a = data[j * nx + i], b = data[j * nx + i + 1];
-            const c = data[(j + 1) * nx + i + 1], d = data[(j + 1) * nx + i];
-            const cs = (a >= level ? 1 : 0) | (b >= level ? 2 : 0) | (c >= level ? 4 : 0) | (d >= level ? 8 : 0);
-            if (cs === 0 || cs === 15) continue;
-            // Global edge ids: horizontal edge from node (i,j) is 2*(j*nx+i), vertical is that +1.
-            const ids = [2 * (j * nx + i), 2 * (j * nx + i + 1) + 1, 2 * ((j + 1) * nx + i), 2 * (j * nx + i) + 1];
-            let segs = SEGS[cs];
-            if (cs === 5 || cs === 10) {
-                const centreHigh = (a + b + c + d) / 4 >= level;
-                segs = (cs === 5) === centreHigh ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]];
-            }
-            for (const [e1, e2] of segs) link(ids[e1], ids[e2]);
+    constructor(g: Grid, data: Float32Array) {
+        this.g = g;
+        this.data = data;
+        const n = 2 * g.nx * g.ny;
+        this.nbA = new Int32Array(n).fill(-1);
+        this.nbB = new Int32Array(n).fill(-1);
+        this.seen = new Uint8Array(n);
+        this.rowMax = new Float32Array(g.ny);
+        for (let j = 0; j < g.ny; j++) {
+            let m = 0;
+            for (let i = 0, k = j * g.nx; i < g.nx; i++, k++) if (data[k] > m) m = data[k];
+            this.rowMax[j] = m;
         }
     }
 
-    const point = (id: number): [number, number] => {
+    private link(e1: number, e2: number) {
+        const { nbA, nbB, touched } = this;
+        if (nbA[e1] < 0) nbA[e1] = e2; else nbB[e1] = e2;
+        if (nbA[e2] < 0) nbA[e2] = e1; else nbB[e2] = e1;
+        touched.push(e1, e2);
+    }
+
+    private point(id: number, level: number, out: number[]) {
+        const { data } = this, { x0, y0, nx, cell } = this.g;
         const base = id >> 1, i = base % nx, j = (base - i) / nx;
         const v1 = data[base];
         if (id & 1) {
             const t = (level - v1) / (data[base + nx] - v1);
-            return [x0 + i * cell, y0 + (j + t) * cell];
+            out.push(x0 + i * cell, y0 + (j + t) * cell);
+        } else {
+            const t = (level - v1) / (data[base + 1] - v1);
+            out.push(x0 + (i + t) * cell, y0 + j * cell);
         }
-        const t = (level - v1) / (data[base + 1] - v1);
-        return [x0 + (i + t) * cell, y0 + j * cell];
-    };
-
-    const loops: number[][] = [];
-    const seen = new Set<number>();
-    for (const start of adj.keys()) {
-        if (seen.has(start)) continue;
-        const pts: number[] = [];
-        let prev = -1, cur = start;
-        while (cur !== -1 && !seen.has(cur)) {
-            seen.add(cur);
-            const [x, y] = point(cur);
-            pts.push(x, y);
-            const nb = adj.get(cur)!;
-            const next = nb[0] !== prev && !seen.has(nb[0]) ? nb[0] : nb[1] !== undefined && !seen.has(nb[1]) ? nb[1] : -1;
-            prev = cur;
-            cur = next;
-        }
-        if (pts.length >= 6) loops.push(pts);
     }
-    return loops;
+
+    /** Calls `emit` with each closed loop's flat [x,y,...] points. */
+    trace(level: number, emit: (pts: number[]) => void) {
+        const { data, rowMax, nbA, nbB, seen } = this, { nx, ny } = this.g;
+        const touched = (this.touched = []);
+        for (let j = 0; j < ny - 1; j++) {
+            if (rowMax[j] < level && rowMax[j + 1] < level) continue;
+            for (let i = 0; i < nx - 1; i++) {
+                const k = j * nx + i;
+                const a = data[k], b = data[k + 1], c = data[k + nx + 1], d = data[k + nx];
+                const cs = (a >= level ? 1 : 0) | (b >= level ? 2 : 0) | (c >= level ? 4 : 0) | (d >= level ? 8 : 0);
+                if (cs === 0 || cs === 15) continue;
+                // Global edge ids: horizontal edge from node k is 2k, vertical is 2k+1.
+                const e0 = 2 * k, e1 = 2 * (k + 1) + 1, e2 = 2 * (k + nx), e3 = 2 * k + 1;
+                const ids = [e0, e1, e2, e3];
+                if (cs === 5 || cs === 10) {
+                    const centreHigh = (a + b + c + d) / 4 >= level;
+                    if ((cs === 5) === centreHigh) { this.link(e0, e1); this.link(e2, e3); }
+                    else { this.link(e3, e0); this.link(e1, e2); }
+                } else {
+                    const [[s1, s2]] = SEGS[cs];
+                    this.link(ids[s1], ids[s2]);
+                }
+            }
+        }
+
+        // Open chains (only possible at the padded border) first, from an endpoint; then loops.
+        const walk = (start: number) => {
+            const pts: number[] = [];
+            let prev = -1, cur = start;
+            while (cur >= 0 && !seen[cur]) {
+                seen[cur] = 1;
+                this.point(cur, level, pts);
+                const next = nbA[cur] !== prev && !seen[nbA[cur]] ? nbA[cur] : nbB[cur] >= 0 && !seen[nbB[cur]] ? nbB[cur] : -1;
+                prev = cur;
+                cur = next;
+            }
+            if (pts.length >= 6) emit(pts);
+        };
+        for (const e of touched) if (!seen[e] && nbB[e] < 0) walk(e);
+        for (const e of touched) if (!seen[e]) walk(e);
+
+        for (const e of touched) {
+            nbA[e] = -1;
+            nbB[e] = -1;
+            seen[e] = 0;
+        }
+    }
 }
 
-function chaikin(pts: number[], passes: number): number[] {
+/* ---------- line simplification and smoothing ---------- */
+
+/** Ramer–Douglas–Peucker on a closed loop (iterative). */
+function simplify(pts: number[], tol: number): number[] {
+    const n = pts.length / 2;
+    if (tol <= 0 || n < 4) return pts;
+    // Split the loop at its first point and the point farthest from it, simplify both halves.
+    let far = 0, fd = -1;
+    for (let i = 1; i < n; i++) {
+        const d = (pts[2 * i] - pts[0]) ** 2 + (pts[2 * i + 1] - pts[1]) ** 2;
+        if (d > fd) { fd = d; far = i; }
+    }
+    const keep = new Uint8Array(n + 1);
+    keep[0] = keep[far] = keep[n] = 1;
+    const at = (i: number) => (i === n ? 0 : i);
+    const tol2 = tol * tol;
+    const stack = [0, far, far, n];
+    while (stack.length) {
+        const b = stack.pop()!, a = stack.pop()!;
+        const ax = pts[2 * at(a)], ay = pts[2 * at(a) + 1], bx = pts[2 * at(b)], by = pts[2 * at(b) + 1];
+        const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1e-9;
+        let best = -1, bd = tol2;
+        for (let i = a + 1; i < b; i++) {
+            const px = pts[2 * i] - ax, py = pts[2 * i + 1] - ay;
+            const cr = px * dy - py * dx;
+            const d = (cr * cr) / len2;
+            if (d > bd) { bd = d; best = i; }
+        }
+        if (best >= 0) {
+            keep[best] = 1;
+            stack.push(a, best, best, b);
+        }
+    }
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[2 * i], pts[2 * i + 1]);
+    return out;
+}
+
+/** Neighbour averaging on a closed loop: irons out marching-squares stair-steps without adding points. */
+function relax(pts: number[], passes: number): number[] {
     let p = pts;
+    const n = p.length / 2;
     for (let s = 0; s < passes; s++) {
-        const out: number[] = [];
-        for (let i = 0; i < p.length; i += 2) {
-            const x0 = p[i], y0 = p[i + 1];
-            const x1 = p[(i + 2) % p.length], y1 = p[(i + 3) % p.length];
-            out.push(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1, 0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1);
+        const out = new Array<number>(p.length);
+        for (let i = 0; i < n; i++) {
+            const a = 2 * ((i + n - 1) % n), b = 2 * i, c = 2 * ((i + 1) % n);
+            out[b] = 0.25 * p[a] + 0.5 * p[b] + 0.25 * p[c];
+            out[b + 1] = 0.25 * p[a + 1] + 0.5 * p[b + 1] + 0.25 * p[c + 1];
         }
         p = out;
     }
@@ -539,13 +630,83 @@ function perimeter(pts: number[]): number {
     return len;
 }
 
-const toPath = (pts: number[]) => {
-    let d = `M${pts[0].toFixed(1)} ${pts[1].toFixed(1)}`;
-    for (let i = 2; i < pts.length; i += 2) d += `L${pts[i].toFixed(1)} ${pts[i + 1].toFixed(1)}`;
-    return d + "Z";
-};
+/* ---------- compact path output ---------- */
+
+/**
+ * Builds a path string with relative commands and tenth-pixel numbers, dropping every
+ * character SVG's grammar allows: "0.5" → ".5", no separator before "-", and none before
+ * ".x" when the previous number already has a decimal point.
+ */
+class PathWriter {
+    s = "";
+    private cx = 0;
+    private cy = 0;
+    private prev = ""; // previous number in the current command, "" right after a command letter
+
+    private num(v: number) {
+        let t = String(Math.round(v * 10) / 10);
+        if (t === "-0") t = "0";
+        if (t.startsWith("0.")) t = t.slice(1);
+        else if (t.startsWith("-0.")) t = "-" + t.slice(2);
+        const sep = this.prev !== "" && t[0] !== "-" && !(t[0] === "." && this.prev.includes("."));
+        this.s += sep ? " " + t : t;
+        this.prev = t;
+    }
+    private static q = (v: number) => Math.round(v * 10) / 10;
+
+    move(x: number, y: number) {
+        x = PathWriter.q(x);
+        y = PathWriter.q(y);
+        this.s += "M";
+        this.prev = "";
+        this.num(x);
+        this.num(y);
+        this.cx = x;
+        this.cy = y;
+    }
+    /** Relative command; points are rounded absolutely first so rounding never accumulates. */
+    rel(cmd: string, xy: number[]) {
+        this.s += cmd;
+        this.prev = "";
+        let ex = this.cx, ey = this.cy;
+        for (let i = 0; i < xy.length; i += 2) {
+            const x = PathWriter.q(xy[i]), y = PathWriter.q(xy[i + 1]);
+            this.num(x - this.cx);
+            this.num(y - this.cy);
+            ex = x;
+            ey = y;
+        }
+        this.cx = ex;
+        this.cy = ey;
+    }
+    close() {
+        this.s += "z";
+    }
+}
+
+/** A closed loop as a uniform quadratic B-spline: M mid, Q p0 mid, then one T per point. */
+function writeSmooth(w: PathWriter, p: number[]) {
+    const n = p.length / 2;
+    const mx = (i: number) => (p[2 * (i % n)] + p[2 * ((i + 1) % n)]) / 2;
+    const my = (i: number) => (p[2 * (i % n) + 1] + p[2 * ((i + 1) % n) + 1]) / 2;
+    w.move(mx(n - 1), my(n - 1));
+    w.rel("q", [p[0], p[1], mx(0), my(0)]);
+    for (let i = 1; i < n; i++) w.rel("t", [mx(i), my(i)]);
+    w.close();
+}
+
+function writeLines(w: PathWriter, p: number[]) {
+    w.move(p[0], p[1]);
+    const rest: number[] = [];
+    for (let i = 2; i < p.length; i += 2) rest.push(p[i], p[i + 1]);
+    w.rel("l", rest);
+    w.close();
+}
 
 /* ---------- entry point ---------- */
+
+/** Height of the horizontal bands output is split into, so the browser can skip off-screen ones. */
+const BAND = 1024;
 
 export function buildTopo({ W, H, vh, text, rules, params: P }: TopoInput): TopoOutput {
     const t0 = performance.now();
@@ -559,19 +720,29 @@ export function buildTopo({ W, H, vh, text, rules, params: P }: TopoInput): Topo
     const islands = P.maxIslands <= 0 ? [] : mode === "margins" ? placeMargins(P.avoidRules ? concat(text, rules) : text, W, H, P, s) : placeWhitespace(g, Dtext, W, H, vh, P, s);
     const data = heightfield(g, Dtext, islands, P, s);
 
-    let minor = "", index = "";
+    const nBands = Math.max(1, Math.ceil(H / BAND));
+    const writers = Array.from({ length: nBands }, () => ({ minor: new PathWriter(), index: new PathWriter() }));
     const step = Math.max(0.005, P.interval);
     const every = Math.max(1, Math.round(P.indexEvery));
-    const passes = Math.round(P.smoothing);
+    const smooth = Math.round(P.smoothing);
+    const tracer = new Tracer(g, data);
+    let points = 0;
+
     for (let k = 0, level = P.seaLevel; level < 1 && k < 200; k++, level = P.seaLevel + k * step) {
-        for (const loop of contour(g, data, level)) {
-            const pts = chaikin(loop, passes);
-            if (perimeter(pts) < P.minLoop) continue;
-            if (k % every === 0) index += toPath(pts);
-            else minor += toPath(pts);
-        }
+        tracer.trace(level, (raw) => {
+            const pts = simplify(smooth > 0 ? relax(raw, smooth) : raw, P.simplify);
+            if (pts.length < 6 || perimeter(pts) < P.minLoop) return;
+            let minY = Infinity;
+            for (let i = 1; i < pts.length; i += 2) if (pts[i] < minY) minY = pts[i];
+            const band = writers[Math.min(nBands - 1, Math.max(0, Math.floor(minY / BAND)))];
+            const w = k % every === 0 ? band.index : band.minor;
+            if (smooth > 0) writeSmooth(w, pts);
+            else writeLines(w, pts);
+            points += pts.length / 2;
+        });
     }
-    return { W, H, minor, index, islands, mode, ms: Math.round(performance.now() - t0) };
+    const bands = writers.map((w, i) => ({ y: i * BAND, minor: w.minor.s, index: w.index.s })).filter((b) => b.minor || b.index);
+    return { W, H, bands, islands, mode, points, ms: Math.round(performance.now() - t0) };
 }
 
 function concat(a: Float32Array, b: Float32Array): Float32Array {

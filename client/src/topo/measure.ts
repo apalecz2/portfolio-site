@@ -8,9 +8,9 @@ export type Obstacles = { W: number; H: number; text: Float32Array; rules: Float
 /**
  * Collect everything a reader looks at as page-space rectangles: every rendered line of
  * text (via Range rects, so the footer and plain spans count too), media and controls,
- * plus visible border lines as a separate set.
+ * plus (optionally) visible border lines as a separate set.
  */
-export function measureObstacles(root: HTMLElement): Obstacles {
+export function measureObstacles(root: HTMLElement, opts: { rules: boolean } = { rules: true }): Obstacles {
     const W = root.offsetWidth, H = root.offsetHeight;
     const rr = root.getBoundingClientRect();
     const k = rr.width / W || 1;
@@ -46,7 +46,8 @@ export function measureObstacles(root: HTMLElement): Obstacles {
         if (!el.closest(SKIP)) push(text, el.getBoundingClientRect());
     });
 
-    root.querySelectorAll("main *, footer *, main, footer").forEach((el) => {
+    // Border lines need a style lookup per element, so only gather them when they're obstacles.
+    if (opts.rules) root.querySelectorAll("main *, footer *, main, footer").forEach((el) => {
         if (el.closest(SKIP)) return;
         const cs = getComputedStyle(el);
         const b = el.getBoundingClientRect();

@@ -10,10 +10,12 @@ import FadeInSection from "./components/FadeInSection";
 import Footer from "./components/Footer";
 import Education from "./components/Education";
 import TopoIslands from "./components/TopoIslands";
-import TopoTuner from "./components/TopoTuner";
 import PalettePicker from "./components/PalettePicker";
 import { TUNER_ENABLED } from "./topo/params";
 import { syncFaviconToSystemTheme } from "./favicon";
+
+// Dev only: the constant folds to null in production builds, so the tuner isn't bundled.
+const TopoTuner = TUNER_ENABLED ? React.lazy(() => import("./components/TopoTuner")) : null;
 
 const App: React.FC = () => {
     React.useEffect(() => syncFaviconToSystemTheme(), []);
@@ -38,7 +40,11 @@ const App: React.FC = () => {
             </main>
 
             <Footer />
-            {TUNER_ENABLED && <TopoTuner />}
+            {TopoTuner && (
+                <React.Suspense fallback={null}>
+                    <TopoTuner />
+                </React.Suspense>
+            )}
             <PalettePicker />
         </div>
     );

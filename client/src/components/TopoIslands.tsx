@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { measureObstacles, type Obstacles } from "../topo/measure";
-import { STYLE_KEYS, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
+import { STYLE_KEYS, TUNER_ENABLED, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
 import type { TopoInput, TopoOutput } from "../topo/terrain";
 
 const quadSig = (q: Float32Array) => {
@@ -11,9 +11,36 @@ const quadSig = (q: Float32Array) => {
 const shapeSig = (p: TopoParams) =>
     (Object.keys(p) as ParamKey[]).filter((k) => !STYLE_KEYS.has(k)).map((k) => p[k]).join(",");
 
+/*
+ * Last result, keyed by everything that determines it (page size, content layout, parameters).
+ * A returning visitor with the same layout gets the drawing instantly with no computation.
+ */
+const CACHE_KEY = "topo-cache-v1";
+const CACHE_MAX = 1_500_000; // characters; fully connected desktop pages skip caching
+
+function readCache(key: string): TopoOutput | null {
+    try {
+        const raw = localStorage.getItem(CACHE_KEY);
+        if (!raw) return null;
+        const c = JSON.parse(raw);
+        return c.key === key ? (c.out as TopoOutput) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeCache(key: string, out: TopoOutput) {
+    try {
+        const raw = JSON.stringify({ key, out: { ...out, islands: [] } });
+        if (raw.length < CACHE_MAX) localStorage.setItem(CACHE_KEY, raw);
+    } catch {
+        /* quota or private mode: caching is optional */
+    }
+}
+
 /**
  * Procedural topography behind the page: one heightfield, kept clear of all text,
- * built in a worker from the page's measured content and drawn as SVG contours.
+ * built in a worker from the page's measured content and drawn as banded SVG contours.
  */
 const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = ({ rootRef }) => {
     const P = useTopoParams();
@@ -24,54 +51,74 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
 
     const worker = useRef<Worker | null>(null);
     const busy = useRef(false);
-    const pending = useRef<TopoInput | null>(null);
-    const seq = useRef(0);
+    const pending = useRef<{ key: string; input: TopoInput } | null>(null);
+    const inflight = useRef("");
     const sig = useRef("");
     const last = useRef({ w: 0, h: 0 });
+    const settled = useRef(!document.fonts);
+    const debounce = useRef(0);
 
-    const send = useCallback((input: TopoInput) => {
-        const w = worker.current;
-        if (!w) return;
+    // The worker is only started when there's something to compute (a cache miss).
+    const send = useCallback((key: string, input: TopoInput) => {
+        if (!worker.current) {
+            const w = new Worker(new URL("../topo/topo.worker.ts", import.meta.url), { type: "module" });
+            w.onmessage = (e: MessageEvent<{ out: TopoOutput }>) => {
+                busy.current = false;
+                writeCache(inflight.current, e.data.out);
+                // Ignore a result the page has moved on from (e.g. a cache hit landed meanwhile).
+                if (inflight.current === sig.current) setOut(e.data.out);
+                const next = pending.current;
+                pending.current = null;
+                if (next) send(next.key, next.input);
+            };
+            worker.current = w;
+        }
         if (busy.current) {
-            pending.current = input; // only the newest request matters
+            pending.current = { key, input }; // only the newest request matters
             return;
         }
         busy.current = true;
-        w.postMessage({ seq: ++seq.current, input });
+        inflight.current = key;
+        worker.current.postMessage({ input });
     }, []);
 
-    useEffect(() => {
-        const w = new Worker(new URL("../topo/topo.worker.ts", import.meta.url), { type: "module" });
-        w.onmessage = (e: MessageEvent<{ seq: number; out: TopoOutput }>) => {
-            busy.current = false;
-            setOut(e.data.out);
-            const next = pending.current;
-            pending.current = null;
-            if (next) send(next);
-        };
-        worker.current = w;
-        return () => {
-            w.terminate();
+    useEffect(
+        () => () => {
+            worker.current?.terminate();
             worker.current = null;
             busy.current = false;
-        };
-    }, [send]);
+        },
+        [],
+    );
 
     const update = useCallback(() => {
         const root = rootRef.current;
-        if (!root || !worker.current) return;
-        const obs = measureObstacles(root);
+        if (!root) return;
+        const params = paramsRef.current;
+        const obs = measureObstacles(root, { rules: params.avoidRules > 0 });
         if (!obs.W || !obs.H) return;
         last.current = { w: obs.W, h: obs.H };
-        const params = paramsRef.current;
-        const s = `${obs.W}x${obs.H}|${quadSig(obs.text)}|${quadSig(obs.rules)}|${shapeSig(params)}`;
         if (params.debug) setObstacles(obs);
-        if (s === sig.current) return;
-        sig.current = s;
-        send({ W: obs.W, H: obs.H, vh: window.innerHeight, text: obs.text, rules: obs.rules, params });
+        const key = `${obs.W}x${obs.H}|${quadSig(obs.text)}|${quadSig(obs.rules)}|${shapeSig(params)}`;
+        if (key === sig.current) return;
+        const cached = readCache(key);
+        if (cached) {
+            sig.current = key;
+            pending.current = null;
+            clearTimeout(debounce.current);
+            setOut(cached);
+            return;
+        }
+        // Don't compute a layout that's about to change: wait for web fonts, then let bursts of
+        // reflow coalesce into one request. (A cache hit above is still shown immediately.)
+        if (!settled.current) return;
+        sig.current = key;
+        clearTimeout(debounce.current);
+        const input: TopoInput = { W: obs.W, H: obs.H, vh: window.innerHeight, text: obs.text, rules: obs.rules, params };
+        debounce.current = window.setTimeout(() => send(key, input), TUNER_ENABLED ? 0 : 120);
     }, [rootRef, send]);
 
-    // Rebuild whenever the shape-affecting parameters change.
+    // Rebuild whenever the shape-affecting parameters change (only ever in dev).
     const pSig = shapeSig(P);
     useEffect(() => {
         update();
@@ -80,10 +127,15 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
     useEffect(() => {
         const root = rootRef.current;
         if (!root) return;
-        // Re-measure as fonts and images settle and the page reflows.
+        // Re-measure as fonts and images settle and the page reflows; cheap when nothing moved.
         const timers = [60, 900, 2500].map((ms) => window.setTimeout(update, ms));
         let raf = 0;
-        document.fonts?.ready.then(update).catch(() => { });
+        const settle = () => {
+            settled.current = true;
+            update();
+        };
+        document.fonts?.ready.then(settle, settle);
+        timers.push(window.setTimeout(settle, 2000)); // fallback if fonts never report ready
         const ro = new ResizeObserver(() => {
             if (Math.abs(root.offsetWidth - last.current.w) > 2 || Math.abs(root.offsetHeight - last.current.h) > 2) {
                 cancelAnimationFrame(raf);
@@ -94,6 +146,7 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
         window.addEventListener("load", update);
         return () => {
             timers.forEach(clearTimeout);
+            clearTimeout(debounce.current);
             cancelAnimationFrame(raf);
             ro.disconnect();
             window.removeEventListener("load", update);
@@ -101,10 +154,10 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
     }, [update, rootRef]);
 
     return (
-        <div data-isles="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]">
+        <div data-isles="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]" style={{ contain: "strict" }}>
             {out && (
                 <svg
-                    className="absolute top-0 left-0 block"
+                    className="topo-in absolute top-0 left-0 block"
                     width={out.W}
                     height={out.H}
                     style={{ opacity: `calc(var(--topo-opacity) * ${P.opacity})` }}
@@ -113,11 +166,16 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
                     strokeLinejoin="round"
                     strokeLinecap="round"
                 >
-                    <path d={out.minor} strokeWidth={P.strokeWidth} />
-                    <path d={out.index} strokeWidth={P.indexWidth} />
+                    {/* One pair of paths per horizontal band: painting a screenful only touches nearby bands. */}
+                    {out.bands.map((b) => (
+                        <g key={b.y}>
+                            {b.minor && <path d={b.minor} strokeWidth={P.strokeWidth} />}
+                            {b.index && <path d={b.index} strokeWidth={P.indexWidth} />}
+                        </g>
+                    ))}
                 </svg>
             )}
-            {P.debug > 0 && out && obstacles && <DebugOverlay out={out} obs={obstacles} showRules={P.avoidRules > 0} />}
+            {TUNER_ENABLED && P.debug > 0 && out && obstacles && <DebugOverlay out={out} obs={obstacles} showRules={P.avoidRules > 0} />}
         </div>
     );
 };
@@ -131,6 +189,7 @@ const DebugOverlay: React.FC<{ out: TopoOutput; obs: Obstacles; showRules: boole
         }
         return els;
     };
+    const kb = Math.round(out.bands.reduce((n, b) => n + b.minor.length + b.index.length, 0) / 1024);
     return (
         <svg className="absolute top-0 left-0 block" width={out.W} height={out.H}>
             {rects(obs.text, "#e5484d")}
@@ -139,7 +198,7 @@ const DebugOverlay: React.FC<{ out: TopoOutput; obs: Obstacles; showRules: boole
                 <ellipse key={i.id} cx={i.cx} cy={i.cy} rx={i.a} ry={i.b} fill="none" stroke="#0090ff" strokeDasharray="4 3" />
             ))}
             <text x={8} y={out.H - 8} fontSize={11} fill="#0090ff" fontFamily="monospace">
-                {out.mode} · {out.islands.length} islands · {out.ms} ms
+                {out.mode} · {out.islands.length} islands · {out.points} points · {kb} KB · {out.ms} ms
             </text>
         </svg>
     );

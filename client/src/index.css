@@ -105,3 +105,20 @@ body {
 .shot:focus-visible img {
     transform: scale(1.03);
 }
+
+/* Topography fades in once it has been drawn. */
+.topo-in {
+    animation: topo-in 0.8s ease-out both;
+}
+
+@keyframes topo-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topo-in {
+        animation: none;
+    }
+}
