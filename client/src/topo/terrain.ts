@@ -112,7 +112,12 @@ export type TopoInput = {
     /** Divider lines (borders), same format; only obstacles when avoidRules is on. */
     rules: Float32Array;
     params: TopoParams;
+    /** Also return the heightfield (for effects that redraw the terrain another way). */
+    wantField?: boolean;
 };
+
+/** The heightfield as bytes (0 = sea, 255 = highest), on a grid of `cell` px starting at x0, y0. */
+export type TopoField = { x0: number; y0: number; nx: number; ny: number; cell: number; data: Uint8Array };
 
 export type Island = { id: number; cx: number; cy: number; a: number; b: number };
 
@@ -127,6 +132,7 @@ export type TopoOutput = {
     mode: "margins" | "whitespace";
     points: number;
     ms: number;
+    field?: TopoField;
 };
 
 type Grid = { x0: number; y0: number; nx: number; ny: number; cell: number };
@@ -708,7 +714,7 @@ function writeLines(w: PathWriter, p: number[]) {
 /** Height of the horizontal bands output is split into, so the browser can skip off-screen ones. */
 const BAND = 1024;
 
-export function buildTopo({ W, H, vh, text, rules, params: P }: TopoInput): TopoOutput {
+export function buildTopo({ W, H, vh, text, rules, params: P, wantField }: TopoInput): TopoOutput {
     const t0 = performance.now();
     const cell = Math.max(1, P.cell);
     const pad = 2 * cell; // one ring of zero nodes off-page so edge-clipped contours still close out of sight
@@ -742,7 +748,13 @@ export function buildTopo({ W, H, vh, text, rules, params: P }: TopoInput): Topo
         });
     }
     const bands = writers.map((w, i) => ({ y: i * BAND, minor: w.minor.s, index: w.index.s })).filter((b) => b.minor || b.index);
-    return { W, H, bands, islands, mode, points, ms: Math.round(performance.now() - t0) };
+    let field: TopoField | undefined;
+    if (wantField) {
+        const bytes = new Uint8Array(data.length);
+        for (let k = 0; k < data.length; k++) bytes[k] = data[k] > 0 ? Math.min(255, Math.round(data[k] * 255)) : 0;
+        field = { x0: g.x0, y0: g.y0, nx: g.nx, ny: g.ny, cell: g.cell, data: bytes };
+    }
+    return { W, H, bands, islands, mode, points, ms: Math.round(performance.now() - t0), field };
 }
 
 function concat(a: Float32Array, b: Float32Array): Float32Array {

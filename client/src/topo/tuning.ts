@@ -1,4 +1,5 @@
-import { DEFAULT_PARAMS, type ParamKey, type TopoParams } from "./params";
+import { DEFAULT_PARAMS, FX_KEYS, type ParamKey, type TopoParams } from "./params";
+import { ASCII_SETS, DITHER_PATTERNS, DITHER_TONES } from "./fx/looks";
 
 /* Dev-only: everything the tuner needs. Nothing here is imported by the production build. */
 
@@ -112,7 +113,53 @@ export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
             { key: "debug", label: "Show obstacles", min: 0, max: 1, step: 1, options: ["Off", "On"] },
         ],
     },
+    {
+        name: "Effect",
+        params: [
+            { key: "fxLook", label: "Effect", min: 0, max: 2, step: 1, options: ["Off", "ASCII", "Dither"], hint: "temporarily redraws the terrain as ASCII or dither art" },
+            {
+                key: "fxTrigger", label: "When", min: 0, max: 3, step: 1, options: ["Play only", "Once", "Repeat", "Hover"],
+                hint: "Play only: just the Play button. Once: a wave after load. Repeat: a wave every few seconds. Hover: follows the pointer.",
+            },
+            { key: "fxDelay", label: "Wave: delay after load (s)", min: 0, max: 10, step: 0.1 },
+            { key: "fxSweep", label: "Wave: sweep time (s)", min: 0.5, max: 40, step: 0.5, hint: "time for each sweep (in, and back out) to cross the screen; longer is calmer" },
+            { key: "fxStay", label: "Wave: time as effect (s)", min: 0, max: 120, step: 0.5, hint: "how long each point stays transformed; shorter than the sweep time makes a passing band" },
+            { key: "fxRestMatch", label: "Wave: time as normal", min: 0, max: 1, step: 1, options: ["Custom", "Same as effect"], hint: "when repeating" },
+            { key: "fxRest", label: "Wave: time as normal (s)", min: 0, max: 300, step: 1, hint: "how long each point stays normal between repeats" },
+            { key: "fxEdge", label: "Wave: edge softness (px)", min: 20, max: 1500, step: 10, hint: "height of the gradual transition at each sweep's front; wider is gentler" },
+            { key: "fxShimmer", label: "Shimmer", min: 0, max: 1, step: 0.05, hint: "flicker and scrambling in the transition; 0 is a steady dissolve" },
+            { key: "fxFlicker", label: "Flicker speed (/s)", min: 0, max: 20, step: 1, hint: "how often the shimmer changes; 0 holds still, lower is calmer" },
+            { key: "fxRadius", label: "Hover: radius (px)", min: 40, max: 600, step: 10 },
+            { key: "fxAsciiSize", label: "ASCII: size (px)", min: 5, max: 32, step: 1 },
+            { key: "fxAsciiDensity", label: "ASCII: density", min: 0, max: 1, step: 0.05, hint: "0 contour lines only, 1 every bit of land shaded" },
+            { key: "fxAsciiSet", label: "ASCII: characters", min: 0, max: ASCII_SETS.length - 1, step: 1, options: ASCII_SETS.map((s) => s.name) },
+            { key: "fxAsciiLines", label: "ASCII: contour lines", min: 0, max: 1, step: 1, options: ["Off", "On"] },
+            { key: "fxDitherSize", label: "Dither: pixel size (px)", min: 1, max: 12, step: 1 },
+            { key: "fxDitherPattern", label: "Dither: pattern", min: 0, max: DITHER_PATTERNS.length - 1, step: 1, options: DITHER_PATTERNS },
+            { key: "fxDitherTone", label: "Dither: tone", min: 0, max: DITHER_TONES.length - 1, step: 1, options: DITHER_TONES, hint: "Height: higher is denser. Relief: lit from the upper left. Terraces: steps between contour lines." },
+            { key: "fxDitherContrast", label: "Dither: contrast", min: 0.2, max: 4, step: 0.05 },
+            { key: "fxDitherBrightness", label: "Dither: brightness", min: -0.6, max: 0.6, step: 0.02 },
+        ],
+    },
 ];
+
+/** Effect controls that matter for the current effect and trigger. */
+export function fxSpecsFor(P: TopoParams): ParamSpec[] {
+    const all = PARAM_GROUPS.find((g) => g.name === "Effect")!.params;
+    if (P.fxLook <= 0) return all.slice(0, 1);
+    const hover = P.fxTrigger === 3;
+    return all.filter((s) => {
+        const k = s.key;
+        if (k === "fxDelay") return P.fxTrigger === 1 || P.fxTrigger === 2;
+        if (k === "fxRestMatch") return P.fxTrigger === 2;
+        if (k === "fxRest") return P.fxTrigger === 2 && P.fxRestMatch <= 0;
+        if (k.startsWith("fxAscii")) return P.fxLook === 1;
+        if (k.startsWith("fxDither")) return P.fxLook === 2;
+        if (k === "fxRadius") return hover;
+        if (k === "fxSweep" || k === "fxStay" || k === "fxEdge") return !hover;
+        return true;
+    });
+}
 
 
 /* ---------- simple controls ---------- */
@@ -224,6 +271,7 @@ export const LOOKS: { name: string; hint: string; macros: Record<string, number>
 /** The full parameter set for a look, keeping the current seed and placement mode. */
 export function lookParams(look: (typeof LOOKS)[number], keep: TopoParams): TopoParams {
     let next: TopoParams = { ...DEFAULT_PARAMS, seed: keep.seed, placement: keep.placement, debug: keep.debug };
+    for (const k of FX_KEYS) next[k] = keep[k]; // looks shape the terrain, not the effect
     for (const m of MACROS) next = { ...next, ...applyMacro(m, look.macros[m.key] ?? 0.5) };
     return next;
 }

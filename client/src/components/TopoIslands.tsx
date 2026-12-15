@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { measureObstacles, type Obstacles } from "../topo/measure";
-import { STYLE_KEYS, TUNER_ENABLED, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
+import { FX_KEYS, STYLE_KEYS, TUNER_ENABLED, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
 import type { TopoInput, TopoOutput } from "../topo/terrain";
+import TopoFx from "../topo/fx/TopoFx";
+import { fxFromParams } from "../topo/fx/fromParams";
+import type { FxSource } from "../topo/fx";
 
 const quadSig = (q: Float32Array) => {
     let h = q.length;
@@ -10,6 +13,7 @@ const quadSig = (q: Float32Array) => {
 };
 const shapeSig = (p: TopoParams) =>
     (Object.keys(p) as ParamKey[]).filter((k) => !STYLE_KEYS.has(k)).map((k) => p[k]).join(",");
+const fxSig = (p: TopoParams) => FX_KEYS.map((k) => p[k]).join(",");
 
 /*
  * Last result, keyed by everything that determines it (page size, content layout, parameters).
@@ -31,7 +35,7 @@ function readCache(key: string): TopoOutput | null {
 
 function writeCache(key: string, out: TopoOutput) {
     try {
-        const raw = JSON.stringify({ key, out: { ...out, islands: [] } });
+        const raw = JSON.stringify({ key, out: { ...out, islands: [], field: undefined } });
         if (raw.length < CACHE_MAX) localStorage.setItem(CACHE_KEY, raw);
     } catch {
         /* quota or private mode: caching is optional */
@@ -57,6 +61,9 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
     const last = useRef({ w: 0, h: 0 });
     const settled = useRef(!document.fonts);
     const debounce = useRef(0);
+    const lastInput = useRef<TopoInput | null>(null);
+    const fieldAsked = useRef("");
+    const svg = useRef<SVGSVGElement>(null);
 
     // The worker is only started when there's something to compute (a cache miss).
     const send = useCallback((key: string, input: TopoInput) => {
@@ -100,7 +107,9 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
         last.current = { w: obs.W, h: obs.H };
         if (params.debug) setObstacles(obs);
         const key = `${obs.W}x${obs.H}|${quadSig(obs.text)}|${quadSig(obs.rules)}|${shapeSig(params)}`;
+        const input: TopoInput = { W: obs.W, H: obs.H, vh: window.innerHeight, text: obs.text, rules: obs.rules, params, wantField: params.fxLook > 0 };
         if (key === sig.current) return;
+        lastInput.current = input;
         const cached = readCache(key);
         if (cached) {
             sig.current = key;
@@ -114,9 +123,26 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
         if (!settled.current) return;
         sig.current = key;
         clearTimeout(debounce.current);
-        const input: TopoInput = { W: obs.W, H: obs.H, vh: window.innerHeight, text: obs.text, rules: obs.rules, params };
         debounce.current = window.setTimeout(() => send(key, input), TUNER_ENABLED ? 0 : 120);
     }, [rootRef, send]);
+
+    // The effect draws from the heightfield, which isn't cached: fetch it when the drawing lacks one.
+    const fxOn = P.fxLook > 0;
+    useEffect(() => {
+        const input = lastInput.current;
+        if (!fxOn || !out || out.field || !input || fieldAsked.current === sig.current) return;
+        fieldAsked.current = sig.current;
+        send(sig.current, { ...input, wantField: true });
+    }, [fxOn, out, send]);
+
+    const fxKey = fxSig(P);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the effect's own settings
+    const fx = useMemo(() => fxFromParams(P), [fxKey]);
+    const source = useMemo<FxSource | null>(
+        () => (out?.field ? { field: out.field, sea: P.seaLevel, step: P.interval, every: Math.max(1, Math.round(P.indexEvery)) } : null),
+        [out, P.seaLevel, P.interval, P.indexEvery],
+    );
+    const lineOpacity = `calc(var(--topo-opacity) * ${P.opacity})`;
 
     // Rebuild whenever the shape-affecting parameters change (only ever in dev).
     const pSig = shapeSig(P);
@@ -157,10 +183,11 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
         <div data-isles="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]" style={{ contain: "strict" }}>
             {out && (
                 <svg
+                    ref={svg}
                     className="topo-in absolute top-0 left-0 block"
                     width={out.W}
                     height={out.H}
-                    style={{ opacity: `calc(var(--topo-opacity) * ${P.opacity})` }}
+                    style={{ opacity: lineOpacity }}
                     fill="none"
                     stroke="var(--color-ink)"
                     strokeLinejoin="round"
@@ -175,6 +202,7 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
                     ))}
                 </svg>
             )}
+            <TopoFx source={source} settings={fx} lineArt={svg} style={{ opacity: lineOpacity }} />
             {TUNER_ENABLED && P.debug > 0 && out && obstacles && <DebugOverlay out={out} obs={obstacles} showRules={P.avoidRules > 0} />}
         </div>
     );

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_PARAMS, topoStore, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
 import {
-    LOOKS, MACROS, PARAM_GROUPS, applyMacro, fetchSaved, lookParams, macroValue, surpriseParams, writeSaved,
+    LOOKS, MACROS, PARAM_GROUPS, applyMacro, fetchSaved, fxSpecsFor, lookParams, macroValue, surpriseParams, writeSaved,
     type ParamSpec, type SavedFile,
 } from "../topo/tuning";
+import { playTopoFx } from "../topo/fx";
 
 const OPEN_GROUPS = new Set(["Placement", "Text clearance", "Connection"]);
 const btn = "cursor-pointer rounded border border-rule px-2 py-1 hover:bg-ink/10 disabled:cursor-default disabled:opacity-40";
@@ -70,6 +71,27 @@ const Choice: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec, P }) => (
     </div>
 );
 
+const Slider: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec: s, P }) => (
+    <label className="block py-0.5" title={s.hint}>
+        <span className="flex justify-between">
+            <span className={P[s.key] !== DEFAULT_PARAMS[s.key] ? "text-accent" : ""}>{s.label}</span>
+            <span>{P[s.key]}</span>
+        </span>
+        <input
+            type="range"
+            className="w-full accent-[var(--color-accent)]"
+            min={s.min}
+            max={s.max}
+            step={s.step}
+            value={P[s.key]}
+            onChange={(e) => topoStore.set({ [s.key]: Number(e.target.value) })}
+        />
+    </label>
+);
+
+const Control: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec, P }) =>
+    spec.options ? <Choice spec={spec} P={P} /> : <Slider spec={spec} P={P} />;
+
 const specOf = (key: ParamKey) => PARAM_GROUPS.flatMap((g) => g.params).find((p) => p.key === key)!;
 
 const SimpleTab: React.FC<{ P: TopoParams }> = ({ P }) => (
@@ -121,6 +143,17 @@ const SimpleTab: React.FC<{ P: TopoParams }> = ({ P }) => (
             );
         })}
 
+        <div className="mt-3 mb-1 flex items-center">
+            <span className="mr-auto font-bold tracking-wider text-sub uppercase">Effect</span>
+            {P.fxLook > 0 && P.fxTrigger !== 3 && (
+                <button className={btn} onClick={playTopoFx} title="Run the wave now">Play</button>
+            )}
+        </div>
+        {fxSpecsFor(P).map((s) => (
+            <Control key={s.key} spec={s} P={P} />
+        ))}
+
+        <Heading>Debug</Heading>
         <Choice spec={specOf("debug")} P={P} />
     </>
 );
@@ -142,27 +175,9 @@ const AdvancedTab: React.FC<{ P: TopoParams }> = ({ P }) => {
             {PARAM_GROUPS.map((g) => (
                 <details key={g.name} open={OPEN_GROUPS.has(g.name)} className="mb-2">
                     <summary className="cursor-pointer py-1 font-bold tracking-wider text-sub uppercase select-none">{g.name}</summary>
-                    {g.params.map((s) =>
-                        s.options ? (
-                            <Choice key={s.key} spec={s} P={P} />
-                        ) : (
-                            <label key={s.key} className="block py-0.5" title={s.hint}>
-                                <span className="flex justify-between">
-                                    <span className={P[s.key] !== DEFAULT_PARAMS[s.key] ? "text-accent" : ""}>{s.label}</span>
-                                    <span>{P[s.key]}</span>
-                                </span>
-                                <input
-                                    type="range"
-                                    className="w-full accent-[var(--color-accent)]"
-                                    min={s.min}
-                                    max={s.max}
-                                    step={s.step}
-                                    value={P[s.key]}
-                                    onChange={(e) => topoStore.set({ [s.key]: Number(e.target.value) })}
-                                />
-                            </label>
-                        ),
-                    )}
+                    {g.params.map((s) => (
+                        <Control key={s.key} spec={s} P={P} />
+                    ))}
                 </details>
             ))}
         </>

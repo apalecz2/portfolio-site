@@ -82,6 +82,28 @@ export type TopoParams = {
     indexWidth: number;
     opacity: number;
     debug: number;
+
+    // Effect: temporarily redraws the terrain as ASCII or dither art (see fx/)
+    fxLook: number; // 0 off, 1 ascii, 2 dither
+    fxTrigger: number; // 0 manual, 1 once after load, 2 repeat, 3 hover
+    fxDelay: number;
+    fxSweep: number;
+    fxStay: number;
+    fxRest: number;
+    fxRestMatch: number; // 1: time as normal = time as the effect
+    fxEdge: number;
+    fxShimmer: number;
+    fxFlicker: number;
+    fxRadius: number;
+    fxAsciiSize: number;
+    fxAsciiDensity: number;
+    fxAsciiSet: number;
+    fxAsciiLines: number;
+    fxDitherSize: number;
+    fxDitherPattern: number;
+    fxDitherTone: number;
+    fxDitherContrast: number;
+    fxDitherBrightness: number;
 };
 
 export const DEFAULT_PARAMS: TopoParams = {
@@ -151,12 +173,36 @@ export const DEFAULT_PARAMS: TopoParams = {
     indexWidth: 1.25,
     opacity: 1,
     debug: 0,
+
+    fxLook: 1,
+    fxTrigger: 1,
+    fxDelay: 1.2,
+    fxSweep: 8,
+    fxStay: 8,
+    fxRest: 8,
+    fxRestMatch: 1,
+    fxEdge: 320,
+    fxShimmer: 0.4,
+    fxFlicker: 5,
+    fxRadius: 180,
+    fxAsciiSize: 11,
+    fxAsciiDensity: 0.45,
+    fxAsciiSet: 0,
+    fxAsciiLines: 1,
+    fxDitherSize: 3,
+    fxDitherPattern: 1,
+    fxDitherTone: 1,
+    fxDitherContrast: 1.3,
+    fxDitherBrightness: 0,
 };
 
 export type ParamKey = keyof TopoParams;
 
-/** Parameters that only change how lines are drawn, not where they are. */
-export const STYLE_KEYS = new Set<ParamKey>(["strokeWidth", "indexWidth", "opacity", "debug"]);
+/** Settings of the ASCII/dither effect; none of them change the terrain. */
+export const FX_KEYS = (Object.keys(DEFAULT_PARAMS) as ParamKey[]).filter((k) => k.startsWith("fx"));
+
+/** Parameters that only change how the terrain is drawn, not where it is. */
+export const STYLE_KEYS = new Set<ParamKey>(["strokeWidth", "indexWidth", "opacity", "debug", ...FX_KEYS]);
 
 /** The tuner exists only in development builds; production serves the published preset. */
 export const TUNER_ENABLED = import.meta.env.DEV;
