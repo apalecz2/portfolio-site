@@ -1,4 +1,4 @@
-import type { FxDriverFactory, FxMask, FxViewport } from "./types";
+import type { FxDriver, FxDriverFactory, FxMask, FxViewport } from "./types";
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -163,3 +163,39 @@ export const hoverDriver: FxDriverFactory<HoverSettings> = (S, wake) => {
 
 /** Smoothstep, so the spot's edge has no visible rim. */
 const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/* ---------- flip: one driver's mask inverts another's ---------- */
+
+/**
+ * Where `flip` shows, `base` is reversed: normal becomes the effect and the effect becomes normal.
+ * Partial amounts blend (a + f·(1 − 2a)), so over a transition of `base` — amount ½ — flipping
+ * changes nothing, and everything stays continuous as either moves.
+ */
+export function flipDriver(base: FxDriver, flip: FxDriver): FxDriver {
+    return {
+        start() {
+            base.start();
+            flip.start();
+        },
+        play() {
+            base.play();
+        },
+        frame(now: number, view: FxViewport): FxMask | null {
+            // Both advance every frame, so each keeps its own timing.
+            const a = base.frame(now, view), f = flip.frame(now, view);
+            if (!a || !f) return a ?? f; // only one active: flipping nothing is just the flip itself
+            const ab = a.bounds, fb = f.bounds;
+            return {
+                amount(x, y) {
+                    const m = a.amount(x, y), k = f.amount(x, y);
+                    return m + k * (1 - 2 * m);
+                },
+                bounds: { x0: Math.min(ab.x0, fb.x0), y0: Math.min(ab.y0, fb.y0), x1: Math.max(ab.x1, fb.x1), y1: Math.max(ab.y1, fb.y1) },
+            };
+        },
+        dispose() {
+            base.dispose();
+            flip.dispose();
+        },
+    };
+}

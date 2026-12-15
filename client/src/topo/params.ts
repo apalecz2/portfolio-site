@@ -85,7 +85,7 @@ export type TopoParams = {
 
     // Effect: temporarily redraws the terrain as ASCII or dither art (see fx/)
     fxLook: number; // 0 off, 1 ascii, 2 dither
-    fxTrigger: number; // 0 manual, 1 once after load, 2 repeat, 3 hover
+    fxTrigger: number; // 0 manual, 1 once after load, 2 repeat, 3 hover, 4 repeat with hover flipping it
     fxDelay: number;
     fxSweep: number;
     fxStay: number;
@@ -95,6 +95,8 @@ export type TopoParams = {
     fxShimmer: number;
     fxFlicker: number;
     fxRadius: number;
+    fxOpacity: number; // × the page's topo opacity, like `opacity`
+    fxOpacityLink: number; // 1: the effect uses `opacity`
     fxAsciiSize: number;
     fxAsciiDensity: number;
     fxAsciiSet: number;
@@ -185,6 +187,8 @@ export const DEFAULT_PARAMS: TopoParams = {
     fxShimmer: 0.4,
     fxFlicker: 5,
     fxRadius: 180,
+    fxOpacity: 1,
+    fxOpacityLink: 1,
     fxAsciiSize: 11,
     fxAsciiDensity: 0.45,
     fxAsciiSet: 0,

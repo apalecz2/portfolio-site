@@ -64,14 +64,17 @@ type Props = {
     settings: FxSettings;
     /** The normal drawing; it's clipped away wherever the effect shows, and repainted faded on the canvas. */
     lineArt: React.RefObject<Element | null>;
-    style?: React.CSSProperties;
+    /** CSS opacity both the lines and the effect are multiples of. */
+    baseOpacity: string;
+    /** The real lines' opacity as a multiple of the base, so the faded copy matches them. */
+    lineOpacity: number;
 };
 
 /**
  * Runs an effect over the terrain: a screen-sized canvas, kept over the visible part of a page-sized
  * positioned parent, that only animates while the driver has something to show.
  */
-const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
+const TopoFx: React.FC<Props> = ({ source, settings, lineArt, baseOpacity, lineOpacity }) => {
     const canvas = useRef<HTMLCanvasElement>(null);
     const sourceRef = useRef(source);
     sourceRef.current = source;
@@ -83,6 +86,10 @@ const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
     const look = useMemo(() => makeLook(settings), [lookKey]);
     const lookRef = useRef(look);
     lookRef.current = look;
+    // Canvas alpha tops out at 1, so the canvas takes the larger multiple and each layer its share.
+    const peak = Math.max(lineOpacity, settings.opacity, 1e-6);
+    const alpha = useRef({ lines: 1, effect: 1 });
+    alpha.current = { lines: Math.max(0, lineOpacity / peak), effect: Math.max(0, settings.opacity / peak) };
 
     const driver = useRef<FxDriver | null>(null);
     const started = useRef(false);
@@ -131,10 +138,16 @@ const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
             const dpr = Math.min(2, window.devicePixelRatio || 1);
             const W = Math.round(cw * dpr), H = Math.round(chh * dpr);
             if (cv.width !== W || cv.height !== H) {
-                cv.width = lines.width = W;
-                cv.height = lines.height = H;
+                cv.width = W;
+                cv.height = H;
                 cv.style.width = `${cw}px`;
                 cv.style.height = `${chh}px`;
+            }
+            // Checked on its own: this layer is new whenever the settings change, but the canvas
+            // above keeps its size, so tying the two together left this one at 300×150.
+            if (lines.width !== W || lines.height !== H) {
+                lines.width = W;
+                lines.height = H;
                 linesKey = "";
             }
             cv.style.transform = `translate(${left}px, ${top}px)`;
@@ -155,7 +168,9 @@ const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
             ctx.clearRect(0, 0, W, H);
             // The lines under the effect, fading out as it comes in…
             const sx = (r.x0 - left) * dpr, sy = (r.y0 - top) * dpr, sw = (r.x1 - r.x0) * dpr, sh = (r.y1 - r.y0) * dpr;
+            ctx.globalAlpha = alpha.current.lines;
             ctx.drawImage(lines, sx, sy, sw, sh, sx, sy, sw, sh);
+            ctx.globalAlpha = 1;
             ctx.setTransform(dpr, 0, 0, dpr, -left * dpr, -top * dpr);
             if (!fade.erase(ctx, mask, r)) {
                 ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -163,8 +178,10 @@ const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
             }
             // …and the effect on top.
             ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.globalAlpha = alpha.current.effect;
             lk.draw({ ctx, source: src, mask: { amount: mask.amount, bounds: r }, left, top, w: cw, h: chh, dpr, ink, time: now });
 
+            ctx.globalAlpha = 1;
             setClip(lineArt.current, holeClip(r));
         };
         const wake = () => {
@@ -208,7 +225,7 @@ const TopoFx: React.FC<Props> = ({ source, settings, lineArt, style }) => {
         <canvas
             ref={canvas}
             className="absolute top-0 left-0"
-            style={{ display: "none", color: "var(--color-ink)", willChange: "transform", ...style }}
+            style={{ display: "none", color: "var(--color-ink)", willChange: "transform", opacity: `calc(${baseOpacity} * ${peak})` }}
         />
     );
 };

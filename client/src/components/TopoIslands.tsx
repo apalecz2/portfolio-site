@@ -224,7 +224,7 @@ const TopoIslands: React.FC<{ rootRef: React.RefObject<HTMLElement | null> }> = 
                     ))}
                 </svg>
             )}
-            <TopoFx source={source} settings={fx} lineArt={svg} style={{ opacity: lineOpacity }} />
+            <TopoFx source={source} settings={fx} lineArt={svg} baseOpacity="var(--topo-opacity)" lineOpacity={P.opacity} />
             {TUNER_ENABLED && P.debug > 0 && out && obstacles && <DebugOverlay out={out} obs={obstacles} showRules={P.avoidRules > 0} />}
         </div>
     );

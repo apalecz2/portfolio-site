@@ -118,8 +118,8 @@ export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
         params: [
             { key: "fxLook", label: "Effect", min: 0, max: 2, step: 1, options: ["Off", "ASCII", "Dither"], hint: "temporarily redraws the terrain as ASCII or dither art" },
             {
-                key: "fxTrigger", label: "When", min: 0, max: 3, step: 1, options: ["Play only", "Once", "Repeat", "Hover"],
-                hint: "Play only: just the Play button. Once: a wave after load. Repeat: a wave every few seconds. Hover: follows the pointer.",
+                key: "fxTrigger", label: "When", min: 0, max: 4, step: 1, options: ["Play only", "Once", "Repeat", "Hover", "Repeat + hover"],
+                hint: "Play only: just the Play button. Once: a wave after load. Repeat: a wave every few seconds. Hover: follows the pointer. Repeat + hover: repeating waves, and the pointer flips whatever is under it.",
             },
             { key: "fxDelay", label: "Wave: delay after load (s)", min: 0, max: 10, step: 0.1 },
             { key: "fxSweep", label: "Wave: sweep time (s)", min: 0.5, max: 40, step: 0.5, hint: "time for each sweep (in, and back out) to travel one screen height down the page; longer is calmer" },
@@ -130,6 +130,8 @@ export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
             { key: "fxShimmer", label: "Shimmer", min: 0, max: 1, step: 0.05, hint: "flicker and scrambling in the transition; 0 is a steady dissolve" },
             { key: "fxFlicker", label: "Flicker speed (/s)", min: 0, max: 20, step: 1, hint: "how often the shimmer changes; 0 holds still, lower is calmer" },
             { key: "fxRadius", label: "Hover: radius (px)", min: 40, max: 600, step: 10 },
+            { key: "fxOpacityLink", label: "Opacity", min: 0, max: 1, step: 1, options: ["Separate", "Linked"], hint: "Linked: the effect and the lines share one opacity, and either slider moves both" },
+            { key: "fxOpacity", label: "Effect: opacity ×", min: 0, max: 2, step: 0.05, hint: "how visible the ASCII or dither is" },
             { key: "fxAsciiSize", label: "ASCII: size (px)", min: 5, max: 32, step: 1 },
             { key: "fxAsciiDensity", label: "ASCII: density", min: 0, max: 1, step: 0.05, hint: "0 contour lines only, 1 every bit of land shaded" },
             { key: "fxAsciiSet", label: "ASCII: characters", min: 0, max: ASCII_SETS.length - 1, step: 1, options: ASCII_SETS.map((s) => s.name) },
@@ -145,22 +147,36 @@ export const PARAM_GROUPS: { name: string; params: ParamSpec[] }[] = [
 
 /** Effect controls that matter for the current effect and trigger. */
 export function fxSpecsFor(P: TopoParams): ParamSpec[] {
-    const all = PARAM_GROUPS.find((g) => g.name === "Effect")!.params;
-    if (P.fxLook <= 0) return all.slice(0, 1);
-    const hover = P.fxTrigger === 3;
+    const effect = PARAM_GROUPS.find((g) => g.name === "Effect")!.params;
+    if (P.fxLook <= 0) return effect.slice(0, 1);
+    // The lines' own opacity sits with the effect's, so the two can be balanced in one place.
+    const lines = { ...PARAM_GROUPS.find((g) => g.name === "Style")!.params.find((s) => s.key === "opacity")!, label: "Lines: opacity ×" };
+    const at = effect.findIndex((s) => s.key === "fxOpacityLink");
+    const all = [...effect.slice(0, at), lines, ...effect.slice(at)];
+    const hover = P.fxTrigger === 3, repeat = P.fxTrigger === 2 || P.fxTrigger === 4;
     return all.filter((s) => {
         const k = s.key;
-        if (k === "fxDelay") return P.fxTrigger === 1 || P.fxTrigger === 2;
-        if (k === "fxRestMatch") return P.fxTrigger === 2;
-        if (k === "fxRest") return P.fxTrigger === 2 && P.fxRestMatch <= 0;
+        if (k === "fxDelay") return P.fxTrigger === 1 || repeat;
+        if (k === "fxRestMatch") return repeat;
+        if (k === "fxRest") return repeat && P.fxRestMatch <= 0;
         if (k.startsWith("fxAscii")) return P.fxLook === 1;
         if (k.startsWith("fxDither")) return P.fxLook === 2;
-        if (k === "fxRadius") return hover;
+        if (k === "fxRadius") return hover || P.fxTrigger === 4;
         if (k === "fxSweep" || k === "fxStay" || k === "fxEdge") return !hover;
         return true;
     });
 }
 
+/** The change a control makes, keeping linked settings together. */
+export function controlPatch(P: TopoParams, key: ParamKey, v: number): Partial<TopoParams> {
+    const linked = P.fxOpacityLink > 0;
+    if (linked && (key === "opacity" || key === "fxOpacity")) return { opacity: v, fxOpacity: v };
+    if (key === "fxOpacityLink" && v > 0) return { fxOpacityLink: v, fxOpacity: P.opacity }; // linking adopts the lines' value
+    return { [key]: v };
+}
+
+/** The value a control shows: a linked effect opacity is the lines' opacity (presets may move only that). */
+export const controlValue = (P: TopoParams, key: ParamKey) => (key === "fxOpacity" && P.fxOpacityLink > 0 ? P.opacity : P[key]);
 
 /* ---------- simple controls ---------- */
 

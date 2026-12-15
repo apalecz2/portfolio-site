@@ -1,4 +1,4 @@
-import { hoverDriver, waveDriver, type HoverSettings, type WaveSettings } from "./drivers";
+import { flipDriver, hoverDriver, waveDriver, type HoverSettings, type WaveSettings } from "./drivers";
 import { asciiLook, ditherLook, type AsciiSettings, type DitherSettings } from "./looks";
 import type { FxDriver, FxLook } from "./types";
 
@@ -8,19 +8,22 @@ import type { FxDriver, FxLook } from "./types";
  */
 
 export type FxLookName = "off" | "ascii" | "dither";
-export type FxTriggerName = "manual" | "once" | "repeat" | "hover";
+export type FxTriggerName = "manual" | "once" | "repeat" | "hover" | "repeat+hover";
 
 export type FxSettings = {
     look: FxLookName;
     trigger: FxTriggerName;
     wave: Omit<WaveSettings, "repeat">;
     hover: HoverSettings;
+    /** Opacity of the effect, as a multiple of the runner's base opacity (like the lines' own). */
+    opacity: number;
     ascii: AsciiSettings;
     dither: DitherSettings;
 };
 
 export function makeDriver(S: FxSettings, wake: () => void): FxDriver {
     if (S.trigger === "hover") return hoverDriver(S.hover, wake);
+    if (S.trigger === "repeat+hover") return flipDriver(waveDriver({ ...S.wave, repeat: 2 }, wake), hoverDriver(S.hover, wake));
     const repeat = S.trigger === "repeat" ? 2 : S.trigger === "once" ? 1 : 0;
     return waveDriver({ ...S.wave, repeat }, wake);
 }

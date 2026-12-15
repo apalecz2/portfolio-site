@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DEFAULT_PARAMS, topoStore, useTopoParams, type ParamKey, type TopoParams } from "../topo/params";
 import {
-    LOOKS, MACROS, PARAM_GROUPS, applyMacro, fetchSaved, fxSpecsFor, lookParams, macroValue, surpriseParams, writeSaved,
+    LOOKS, MACROS, PARAM_GROUPS, applyMacro, controlPatch, controlValue, fetchSaved, fxSpecsFor, lookParams, macroValue, surpriseParams, writeSaved,
     type ParamSpec, type SavedFile,
 } from "../topo/tuning";
 import { playTopoFx } from "../topo/fx";
@@ -62,7 +62,7 @@ const Choice: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec, P }) => (
                     key={label}
                     className={`${btn} flex-1 ${P[spec.key] === v ? "bg-ink/15" : ""}`}
                     aria-pressed={P[spec.key] === v}
-                    onClick={() => topoStore.set({ [spec.key]: v })}
+                    onClick={() => topoStore.set(controlPatch(P, spec.key, v))}
                 >
                     {label}
                 </button>
@@ -74,8 +74,8 @@ const Choice: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec, P }) => (
 const Slider: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec: s, P }) => (
     <label className="block py-0.5" title={s.hint}>
         <span className="flex justify-between">
-            <span className={P[s.key] !== DEFAULT_PARAMS[s.key] ? "text-accent" : ""}>{s.label}</span>
-            <span>{P[s.key]}</span>
+            <span className={controlValue(P, s.key) !== DEFAULT_PARAMS[s.key] ? "text-accent" : ""}>{s.label}</span>
+            <span>{controlValue(P, s.key)}</span>
         </span>
         <input
             type="range"
@@ -83,8 +83,8 @@ const Slider: React.FC<{ spec: ParamSpec; P: TopoParams }> = ({ spec: s, P }) =>
             min={s.min}
             max={s.max}
             step={s.step}
-            value={P[s.key]}
-            onChange={(e) => topoStore.set({ [s.key]: Number(e.target.value) })}
+            value={controlValue(P, s.key)}
+            onChange={(e) => topoStore.set(controlPatch(P, s.key, Number(e.target.value)))}
         />
     </label>
 );
