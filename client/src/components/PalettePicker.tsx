@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { COMBINATIONS, colorById } from "../palette/wada";
-import { COMBINATION_COUNT, colorHex, paletteStore, usePalette } from "../palette/theme";
+import { COMBINATION_COUNT, colorHex, paletteStore, usePalette, type Backdrop } from "../palette/theme";
 
 const pad = (n: number) => String(n).padStart(3, "0");
 const describe = (ids: readonly number[]) => ids.map((id) => colorById(id).name).join(" · ");
@@ -29,6 +29,52 @@ const Swatches: React.FC<{ ids: readonly number[]; cross?: boolean; className?: 
     );
 };
 
+/** Choose what colours the page background: auto, plain neutral, or one colour of the combination, plus how strongly. */
+const BackdropControls: React.FC<{ ids: readonly number[]; backdrop: Backdrop; btn: string }> = ({ ids, backdrop, btn }) => {
+    const on = (src: Backdrop["source"]) => backdrop.source === src;
+    const pressed = (src: Backdrop["source"]) => `${btn} ${on(src) ? "bg-ink/10" : ""}`;
+    return (
+        <div className="mt-2 space-y-1.5 border-t border-rule pt-2">
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Background colour">
+                <span className="mr-1 text-sub">Background</span>
+                <button className={pressed("auto")} aria-pressed={on("auto")} onClick={() => paletteStore.setBackdrop({ source: "auto" })} title="Use a pale colour from the combination if there is one">
+                    Auto
+                </button>
+                <button className={pressed("plain")} aria-pressed={on("plain")} onClick={() => paletteStore.setBackdrop({ source: "plain" })} title="Plain off-white / near-black">
+                    Plain
+                </button>
+                {ids.map((id, i) => (
+                    <button
+                        key={i}
+                        className={`size-6 cursor-pointer rounded border border-rule ${on(i) ? "ring-2 ring-ink ring-offset-1 ring-offset-paper" : "hover:ring-1 hover:ring-rule"}`}
+                        style={{ background: colorHex(id) }}
+                        aria-pressed={on(i)}
+                        aria-label={`Tint background with ${colorById(id).english}`}
+                        title={`Tint background with ${colorById(id).name}`}
+                        onClick={() => paletteStore.setBackdrop({ source: i })}
+                    />
+                ))}
+            </div>
+            <label className={`flex items-center gap-2 ${backdrop.source === "plain" ? "opacity-40" : ""}`}>
+                <span className="text-sub">Tint</span>
+                <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(backdrop.strength * 100)}
+                    disabled={backdrop.source === "plain"}
+                    onChange={(e) => paletteStore.setBackdrop({ strength: Number(e.target.value) / 100 })}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="flex-1 accent-[var(--color-ink)]"
+                    aria-label="Background tint strength"
+                />
+                <span className="w-8 text-right text-sub">{Math.round(backdrop.strength * 100)}%</span>
+            </label>
+        </div>
+    );
+};
+
 const FILTERS = [
     { size: 0, label: "All" },
     { size: 2, label: "2色" },
@@ -41,7 +87,7 @@ const FILTERS = [
  * 配色総鑑 (A Dictionary of Color Combinations). The choice persists across visits.
  */
 const PalettePicker: React.FC = () => {
-    const current = usePalette();
+    const { n: current, backdrop } = usePalette();
     const [open, setOpen] = useState(false);
     const [size, setSize] = useState<0 | 2 | 3 | 4>(0);
     const selectedRef = useRef<HTMLButtonElement | null>(null);
@@ -116,6 +162,7 @@ const PalettePicker: React.FC = () => {
                                         );
                                     })}
                                 </ul>
+                                <BackdropControls ids={ids} backdrop={backdrop} btn={btn} />
                             </>
                         ) : (
                             <p className="text-sub">The site's own palette. Pick one of Sanzo Wada's 348 combinations below.</p>
