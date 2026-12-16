@@ -35,14 +35,6 @@
             } else {
                 document.documentElement.classList.remove("new-dark");
             }
-            // Colour combination chosen in the palette picker (src/palette/theme.ts caches its CSS here).
-            const paletteCss = localStorage.paletteCss;
-            if (paletteCss) {
-                const style = document.createElement("style");
-                style.id = "palette-theme";
-                style.textContent = paletteCss;
-                document.head.appendChild(style);
-            }
         })();
     </script>
 </head>

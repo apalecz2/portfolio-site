@@ -10,12 +10,13 @@ import FadeInSection from "./components/FadeInSection";
 import Footer from "./components/Footer";
 import Education from "./components/Education";
 import TopoIslands from "./components/TopoIslands";
-import PalettePicker from "./components/PalettePicker";
 import { TUNER_ENABLED } from "./topo/params";
 import { syncFaviconToSystemTheme } from "./favicon";
 
-// Dev only: the constant folds to null in production builds, so the tuner isn't bundled.
+// Dev only: the constant folds to null in production builds, so neither tool is bundled. Production
+// serves the published topo preset (src/topo/saved.json) and the default palette in index.css.
 const TopoTuner = TUNER_ENABLED ? React.lazy(() => import("./components/TopoTuner")) : null;
+const PalettePicker = TUNER_ENABLED ? React.lazy(() => import("./components/PalettePicker")) : null;
 
 const App: React.FC = () => {
     React.useEffect(() => syncFaviconToSystemTheme(), []);
@@ -40,12 +41,12 @@ const App: React.FC = () => {
             </main>
 
             <Footer />
-            {TopoTuner && (
+            {TopoTuner && PalettePicker && (
                 <React.Suspense fallback={null}>
                     <TopoTuner />
+                    <PalettePicker />
                 </React.Suspense>
             )}
-            <PalettePicker />
         </div>
     );
 };

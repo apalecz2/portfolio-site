@@ -81,7 +81,33 @@ function topoPresets(): Plugin {
   }
 }
 
+/**
+ * Dev only: applies the palette picker's cached colours before first paint. Builds leave it out,
+ * so production always shows the default palette from index.css.
+ */
+function devPalettePreload(): Plugin {
+  return {
+    name: 'dev-palette-preload',
+    apply: 'serve',
+    transformIndexHtml: () => [
+      {
+        tag: 'script',
+        injectTo: 'head',
+        // Colour combination chosen in the palette picker (src/palette/theme.ts caches its CSS here).
+        children: `(function () {
+  var css = localStorage.paletteCss;
+  if (!css) return;
+  var style = document.createElement("style");
+  style.id = "palette-theme";
+  style.textContent = css;
+  document.head.appendChild(style);
+})();`,
+      },
+    ],
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), topoPresets()],
+  plugins: [react(), tailwindcss(), topoPresets(), devPalettePreload()],
 })

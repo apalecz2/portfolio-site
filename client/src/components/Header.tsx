@@ -9,6 +9,35 @@ const sections = [
     { id: "contact", label: "Contact" },
 ];
 
+// Hairline line icons, drawn to match the page's thin rules.
+const iconProps = {
+    width: 18,
+    height: 18,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.25,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+    // Courier Prime's tall ascent puts the nav text's visual centre ~1px above its box centre;
+    // lift the icon to match.
+    className: "-translate-y-px",
+};
+
+const SunIcon = () => (
+    <svg {...iconProps}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </svg>
+);
+
+const MoonIcon = () => (
+    <svg {...iconProps}>
+        <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+    </svg>
+);
+
 const Header: React.FC = () => {
     const [isDark, setIsDark] = useState(
         document.documentElement.classList.contains("new-dark")
@@ -90,9 +119,10 @@ const Header: React.FC = () => {
                         onClick={toggleDark}
                         aria-pressed={isDark}
                         aria-label={isDark ? "Switch to paper (light) theme" : "Switch to darkroom (dark) theme"}
-                        className="btn min-h-11 cursor-pointer border border-rule bg-transparent px-3.5 font-mono text-sm text-ink"
+                        title={isDark ? "Paper" : "Darkroom"}
+                        className="btn flex size-11 cursor-pointer items-center justify-center border border-rule bg-transparent text-ink"
                     >
-                        {isDark ? "Paper" : "Darkroom"}
+                        {isDark ? <SunIcon /> : <MoonIcon />}
                     </button>
                 </div>
             </div>

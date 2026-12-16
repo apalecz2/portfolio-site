@@ -4,8 +4,8 @@ import Section from "./Section"
 const email = "aiden.paleczny@gmail.com"
 
 const contactLinks = [
-    { name: "LinkedIn", href: "https://www.linkedin.com/in/aiden-paleczny", display: "aiden-paleczny" },
-    { name: "GitHub", href: "https://github.com/apalecz2", display: "github.com/apalecz2" },
+    { name: "LinkedIn", href: "https://www.linkedin.com/in/aiden-paleczny" },
+    { name: "GitHub", href: "https://github.com/apalecz2" },
 ]
 
 const Contact: React.FC = () => {
@@ -26,38 +26,38 @@ const Contact: React.FC = () => {
     }
 
     return (
-        <Section id="contact" title="Contact" layout="stack" className="gap-9 pb-[120px]">
-            <p className="m-0 max-w-[560px] text-[21px] leading-normal">
-                If you have any questions or want to connect, please feel free to reach out.
-            </p>
-            <div className="flex flex-wrap items-baseline gap-x-7 gap-y-4">
+        // `!` so this outranks the split layout's default pb-24.
+        <Section id="contact" title="Contact" className="pb-[clamp(160px,18vw,240px)]!">
+            <div className="flex max-w-[760px] min-w-0 flex-[999_1_480px] flex-col gap-9">
+                <p className="m-0 text-[clamp(19px,1.6vw,22px)] leading-[1.6]">
+                    If you have any questions or want to connect, please feel free to reach out.
+                </p>
                 <a
                     href={`mailto:${email}`}
-                    className="font-display text-[clamp(34px,5.6vw,76px)] leading-[1.05] font-medium wrap-anywhere text-accent underline decoration-1 underline-offset-[10px] hover:opacity-70"
+                    className="self-start font-display text-[clamp(32px,4.4vw,60px)] leading-[1.05] font-medium wrap-anywhere text-accent underline decoration-1 underline-offset-[10px] hover:opacity-70"
                 >
                     {email}
                 </a>
-                <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    className="btn min-h-11 cursor-pointer border border-rule bg-transparent px-4 font-mono text-sm text-ink"
-                >
-                    <span aria-live="polite">{copied ? "Copied" : "Copy email"}</span>
-                </button>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] border-t border-rule">
-                {contactLinks.map((link) => (
-                    <a
-                        key={link.name}
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-baseline justify-between gap-4 border-b border-rule py-[22px] pr-6 text-ink no-underline hover:opacity-70"
+                <div className="flex flex-wrap items-center gap-x-[18px] gap-y-3.5">
+                    <button
+                        type="button"
+                        onClick={handleCopyEmail}
+                        className="btn inline-flex min-h-12 min-w-[9.5rem] cursor-pointer items-center justify-center border-0 bg-accent px-6 font-mono text-[15px] text-on-accent"
                     >
-                        <span className="text-xl font-semibold text-accent-2">{link.name}</span>
-                        <span className="font-mono text-[15px]">{link.display} ↗</span>
-                    </a>
-                ))}
+                        <span aria-live="polite">{copied ? "Copied ✓" : "Copy email"}</span>
+                    </button>
+                    {contactLinks.map((link) => (
+                        <a
+                            key={link.name}
+                            href={link.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn inline-flex min-h-12 items-center gap-2 border border-ink px-6 font-mono text-[15px] text-ink no-underline"
+                        >
+                            {link.name} <span aria-hidden="true">↗</span>
+                        </a>
+                    ))}
+                </div>
             </div>
         </Section>
     )

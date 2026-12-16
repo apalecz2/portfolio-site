@@ -86,11 +86,18 @@ export function asciiLook(S: AsciiSettings): FxLook {
         g.font = `${size * dpr}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillStyle = ink;
+        // Glyphs are drawn in white and then recoloured: browsers thin text drawn in dark colours
+        // (about 30% less ink in Chrome), which made the ASCII fainter in light mode than in dark.
+        g.fillStyle = "#fff";
         ROW_ALPHA.forEach((alpha, r) => {
             g.globalAlpha = alpha;
             glyphs.forEach((c, i) => g.fillText(c, i * aw + aw / 2, r * ah + ah / 2));
         });
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-in"; // keep each pixel's coverage, take the ink's colour
+        g.fillStyle = ink;
+        g.fillRect(0, 0, atlas.width, atlas.height);
+        g.globalCompositeOperation = "source-over";
         atlasKey = key;
         return atlas;
     };

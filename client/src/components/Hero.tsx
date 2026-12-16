@@ -4,7 +4,7 @@ const Hero: React.FC = () => (
     <section className="flex flex-wrap items-end gap-x-[72px] gap-y-14 pt-[clamp(56px,9vw,120px)] pb-[clamp(64px,8vw,112px)]">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-9">
             <h1 className="m-0 font-display text-[clamp(68px,10.5vw,156px)] leading-[.88] font-medium tracking-[-.02em]">
-                Aiden<br />Paleczny<span className="text-accent">.</span>
+                Aiden<br />Paleczny
             </h1>
             <p className="m-0 max-w-[34ch] font-mono text-[clamp(17px,1.5vw,19px)] leading-[1.6]">
                 B.E.Sc. in Software Engineering, <span className="font-bold text-accent-2">Western University</span>, 2026.
