@@ -43,6 +43,10 @@
 
 html {
     scrollbar-gutter: stable;
+    /* Chrome on Windows draws a grey classic scrollbar; this makes it a thin, ink-tinted thumb on
+       a transparent track that matches the page in both themes (overlay scrollbars are unaffected). */
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
     scroll-behavior: smooth;
 }
 
@@ -349,6 +353,66 @@ a:focus-visible > .sweep {
     transition-duration: 0.3s;
 }
 
+/* Header menu button: the three rules fold into a cross. */
+.menu-icon path {
+    transform-box: view-box;
+    transform-origin: 12px 12px;
+    transition:
+        transform 0.35s cubic-bezier(0.65, 0, 0.25, 1),
+        opacity 0.2s ease;
+}
+
+.menu-icon.is-open .mi-top {
+    transform: rotate(45deg) translateY(5px) scaleX(0.8);
+}
+
+.menu-icon.is-open .mi-mid {
+    transform: scaleX(0);
+    opacity: 0;
+}
+
+.menu-icon.is-open .mi-bot {
+    transform: rotate(-45deg) translateY(-5px) scaleX(0.8);
+}
+
+/* Header theme button: the moon (shown in light mode) and sun (dark mode) swap with a turn. */
+.theme-icon > span {
+    grid-area: 1 / 1;
+    display: flex;
+    transition:
+        transform 0.35s cubic-bezier(0.65, 0, 0.25, 1),
+        opacity 0.25s ease;
+}
+
+.theme-icon:not(.is-dark) .ti-sun,
+.theme-icon.is-dark .ti-moon {
+    opacity: 0;
+}
+
+.theme-icon:not(.is-dark) .ti-sun {
+    transform: rotate(-90deg) scale(0.5);
+}
+
+.theme-icon.is-dark .ti-moon {
+    transform: rotate(90deg) scale(0.5);
+}
+
+/* Theme change: the page crossfades between tones (see toggleDark in Header). The theme icon is
+   lifted out of the snapshot so its own swap plays live on top. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.5s;
+    animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1);
+}
+
+::view-transition-old(theme-icon) {
+    display: none;
+}
+
+::view-transition-new(theme-icon) {
+    animation: none;
+}
+
 /* "Copied" confirmation pops in. */
 .pop {
     display: inline-block;
@@ -368,7 +432,9 @@ a:focus-visible > .sweep {
     .rv-wipe,
     .rv-wipe img,
     .dash,
-    .email-link {
+    .email-link,
+    .menu-icon path,
+    .theme-icon > span {
         transition: none !important;
     }
 
@@ -407,4 +473,80 @@ a:focus-visible > .sweep {
 
 .project-card:hover:not(:has(a:hover)) .details-arrow {
     transform: translateX(4px);
+}
+
+/* Scrolling panels inside the page (the project modal) use the same quiet scrollbar as the page. */
+.thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-ink) 28%, transparent) transparent;
+}
+
+/* Project modal: the backdrop fades in, the panel rises and settles, then its content staggers in
+   (its data-rv children reuse the section reveal). Closing is a quick fade and drop. */
+.modal-backdrop {
+    transition: opacity 0.35s ease;
+}
+
+.modal-panel {
+    transition:
+        opacity 0.35s ease,
+        transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.modal:not(.is-in) .modal-backdrop {
+    opacity: 0;
+}
+
+.modal:not(.is-in) .modal-panel {
+    opacity: 0;
+    transform: translateY(28px) scale(0.985);
+}
+
+.modal.is-closing .modal-backdrop,
+.modal.is-closing .modal-panel {
+    transition-duration: 0.2s;
+    transition-timing-function: ease-in;
+}
+
+.modal.is-closing .modal-panel {
+    transform: translateY(12px);
+}
+
+/* Closing hides the panel as a whole; its content stays put rather than replaying the stagger. */
+.modal.is-closing [data-rv] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+}
+
+.modal-close {
+    transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.modal-close svg {
+    transition: transform 0.3s ease;
+}
+
+.modal-close:hover,
+.modal-close:focus-visible {
+    border-color: var(--color-ink);
+}
+
+.modal-close:hover svg,
+.modal-close:focus-visible svg {
+    transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-backdrop,
+    .modal-panel,
+    .modal-close svg {
+        transition: none !important;
+    }
+
+    .modal:not(.is-in) .modal-backdrop,
+    .modal:not(.is-in) .modal-panel {
+        opacity: 1;
+        transform: none;
+    }
 }

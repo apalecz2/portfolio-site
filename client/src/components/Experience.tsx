@@ -20,7 +20,8 @@ const Experience: React.FC = () => (
 
             <ExperienceItem
                 role="Day Camp Counsellor"
-                organization="City of London, Ontario"
+                organization="City of London"
+                location="London, ON"
                 period="2018 – 2023"
                 summary={<>Promoted three times from entry-level to <Em>Senior Leader</Em> while supervising 60+ participants and mentoring staff.</>}
             />
