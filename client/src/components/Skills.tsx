@@ -16,7 +16,7 @@ const skillGroups: { label: string; skills: string[] }[] = [
     },
     {
         label: "Infrastructure & Tools",
-        skills: ["Docker", "Linux/Unix", "Git", "GitHub Actions", "CI/CD", "AWS RDS", "Agile/Scrum", "Jira"],
+        skills: ["Docker", "Linux/Unix", "Git", "GitHub Actions", "CI/CD", "GCP", "AWS RDS", "Cloudflare R2", "Agile/Scrum", "Jira"],
     },
 ]
 

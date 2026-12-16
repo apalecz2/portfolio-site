@@ -155,8 +155,9 @@ body {
 .rv-line {
     display: block;
     overflow: hidden;
-    padding-bottom: 0.14em;
-    margin-bottom: -0.14em;
+    /* Room for descenders: the tight hero leading pushes them below the line box, past the clip. */
+    padding-bottom: 0.3em;
+    margin-bottom: -0.3em;
 }
 
 .rv-line > span {
@@ -166,7 +167,8 @@ body {
 }
 
 .reveal:not(.is-in) .rv-line > span {
-    transform: translateY(105%);
+    /* Far enough to clear the enlarged descender padding above, so nothing peeks out before the reveal. */
+    transform: translateY(140%);
 }
 
 /* The portrait wipes up into its frame, settling from a slight zoom. */

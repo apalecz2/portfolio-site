@@ -53,10 +53,41 @@ const Header: React.FC = () => {
         document.documentElement.classList.contains("new-dark")
     );
     const [menuOpen, setMenuOpen] = useState(false);
+    // True when the links don't fit on one line beside the name; they move behind the menu button.
+    const [collapsed, setCollapsed] = useState(true);
     const ref = useRef<HTMLElement | null>(null);
     const grainRef = useRef<HTMLDivElement | null>(null);
     const barRef = useRef<HTMLDivElement | null>(null);
     const menuGrainRef = useRef<HTMLDivElement | null>(null);
+    const nameRef = useRef<HTMLAnchorElement | null>(null);
+    const navRef = useRef<HTMLElement | null>(null);
+    const themeRef = useRef<HTMLButtonElement | null>(null);
+
+    // Collapse the links whenever the one-line row (name, links, theme button) would not fit, so
+    // they never wrap. The inline nav stays rendered while collapsed (hidden, out of flow) so its
+    // natural width can still be measured; none of the measured widths depend on `collapsed`.
+    useLayoutEffect(() => {
+        const bar = barRef.current;
+        const name = nameRef.current;
+        const nav = navRef.current;
+        const theme = themeRef.current;
+        if (!bar || !name || !nav || !theme) return;
+        const check = () => {
+            const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+            const needed = name.offsetWidth + nav.scrollWidth + theme.offsetWidth + gap * 2;
+            setCollapsed(needed > bar.clientWidth);
+        };
+        check();
+        const ro = new ResizeObserver(check);
+        ro.observe(bar);
+        ro.observe(nav);
+        document.fonts?.ready.then(check);
+        return () => ro.disconnect();
+    }, []);
+
+    useEffect(() => {
+        if (!collapsed) setMenuOpen(false);
+    }, [collapsed]);
 
     // The paper grain scrolls with the page, but the header is sticky: offset its copy of the
     // grain by its distance from the page root so the two line up seamlessly. Same for the
@@ -99,22 +130,18 @@ const Header: React.FC = () => {
         return () => ro.disconnect();
     }, []);
 
-    // Close the small-screen menu on Escape, a click outside the header, or widening past md.
+    // Close the small-screen menu on Escape or a click outside the header.
     useEffect(() => {
         if (!menuOpen) return;
         const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
         const onDown = (e: PointerEvent) => {
             if (!ref.current?.contains(e.target as Node)) setMenuOpen(false);
         };
-        const mq = window.matchMedia("(min-width: 48rem)");
-        const onMq = () => mq.matches && setMenuOpen(false);
         document.addEventListener("keydown", onKey);
         document.addEventListener("pointerdown", onDown);
-        mq.addEventListener("change", onMq);
         return () => {
             document.removeEventListener("keydown", onKey);
             document.removeEventListener("pointerdown", onDown);
-            mq.removeEventListener("change", onMq);
         };
     }, [menuOpen]);
 
@@ -137,14 +164,23 @@ const Header: React.FC = () => {
             <div className="relative mx-auto max-w-[1240px] px-[clamp(20px,4vw,48px)] pt-4 sm:pt-7">
                 <div ref={barRef} className="flex items-center gap-x-8 border-b border-rule pb-2 sm:pb-[18px]">
                     <a
+                        ref={nameRef}
                         href="#top"
-                        className="mr-auto font-display text-2xl font-semibold text-ink no-underline hover:opacity-70"
+                        className="mr-auto shrink-0 whitespace-nowrap font-display text-2xl font-semibold text-ink no-underline hover:opacity-70"
                     >
                         Aiden Paleczny
                     </a>
 
-                    {/* Inline beside the name from md up; behind the menu button below that */}
-                    <nav aria-label="Sections" className="hidden gap-x-[26px] font-mono text-[15px] whitespace-nowrap md:flex md:flex-wrap">
+                    {/* Inline beside the name when it all fits on one line; behind the menu button otherwise */}
+                    <nav
+                        ref={navRef}
+                        aria-label="Sections"
+                        aria-hidden={collapsed}
+                        inert={collapsed}
+                        className={`flex shrink-0 gap-x-[26px] font-mono text-[15px] whitespace-nowrap ${
+                            collapsed ? "pointer-events-none invisible absolute" : ""
+                        }`}
+                    >
                         {sections.map((s) => (
                             <a key={s.id} href={`#${s.id}`} className="flex min-h-11 items-center text-ink no-underline">
                                 <span className="sweep pb-0.5">{s.label}</span>
@@ -160,12 +196,13 @@ const Header: React.FC = () => {
                             aria-controls="mobile-nav"
                             aria-label={menuOpen ? "Close menu" : "Open menu"}
                             title="Menu"
-                            className="btn flex size-11 cursor-pointer items-center justify-center border border-rule bg-transparent text-ink md:hidden"
+                            className={`btn flex size-11 cursor-pointer items-center justify-center border border-rule bg-transparent text-ink ${collapsed ? "" : "hidden"}`}
                         >
                             <MenuIcon open={menuOpen} />
                         </button>
 
                         <button
+                            ref={themeRef}
                             type="button"
                             onClick={toggleDark}
                             aria-pressed={isDark}
@@ -191,7 +228,7 @@ const Header: React.FC = () => {
             <div
                 id="mobile-nav"
                 inert={!menuOpen}
-                className={`absolute inset-x-0 top-full grid bg-paper transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none md:hidden ${
+                className={`absolute inset-x-0 top-full grid bg-paper transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${collapsed ? "" : "hidden"} ${
                     menuOpen ? "grid-rows-[1fr] shadow-lg" : "grid-rows-[0fr]"
                 }`}
             >
