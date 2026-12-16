@@ -1,4 +1,5 @@
 import Section from "./Section"
+import { rv } from "./motion"
 
 const skillGroups: { label: string; skills: string[] }[] = [
     {
@@ -22,14 +23,16 @@ const skillGroups: { label: string; skills: string[] }[] = [
 const Skills: React.FC = () => (
     <Section id="skills" title="Skills">
         <div className="grid min-w-0 flex-[999_1_480px] grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-10">
-            {skillGroups.map((group) => (
+            {skillGroups.map((group, g) => (
                 <div key={group.label} className="flex flex-col gap-3.5">
-                    <h3 className="m-0 border-b border-rule pb-2.5 font-display text-2xl font-semibold text-accent-2">
+                    <h3 {...rv(1 + g)} className="m-0 border-b border-rule pb-2.5 font-display text-2xl font-semibold text-accent-2">
                         {group.label}
                     </h3>
                     <ul className="m-0 list-none p-0 font-mono text-base leading-[1.9]">
-                        {group.skills.map((skill) => (
-                            <li key={skill}>{skill}</li>
+                        {group.skills.map((skill, j) => (
+                            <li key={skill} {...rv(1.5 + g + j * 0.35)}>
+                                <span className="inline-block transition-[color,transform] duration-200 hover:translate-x-1 hover:text-accent">{skill}</span>
+                            </li>
                         ))}
                     </ul>
                 </div>

@@ -42,6 +42,7 @@ const allProjects: ProjectProps[] = [
         image: "/projects/tradewise.jpg",
         tags: ["Python", "PostgreSQL", "React", "TailwindCSS"],
         link: "https://trade.aidenpaleczny.com",
+        year: "2024",
         // repo: "https://github.com/apalecz2/<repo>",
         highlights: [
             "Aggregates company fundamentals into comparable performance metrics and charts.",
@@ -57,8 +58,8 @@ const Projects: React.FC = () => {
     return (
         <Section id="projects" title="Projects" layout="stack" className="gap-12 pb-24">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-x-8 gap-y-14">
-                {allProjects.map((p) => (
-                    <ProjectCard key={p.title} project={p} onOpenDetails={() => setSelectedProject(p)} />
+                {allProjects.map((p, i) => (
+                    <ProjectCard key={p.title} index={i} project={p} onOpenDetails={() => setSelectedProject(p)} />
                 ))}
             </div>
 

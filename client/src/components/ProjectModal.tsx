@@ -87,9 +87,9 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                                 href={project.link}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="btn inline-flex min-h-12 items-center bg-accent px-6 font-mono text-[15px] text-on-accent no-underline"
+                                className="btn btn-primary inline-flex min-h-12 items-center gap-2 bg-accent px-6 font-mono text-[15px] text-on-accent no-underline"
                             >
-                                {linkLabel} ↗
+                                {linkLabel} <span aria-hidden="true" className="nudge nudge-up">↗</span>
                             </a>
                         ) : (
                             <span className="inline-flex min-h-12 items-center border border-rule px-6 font-mono text-[15px] text-sub">
@@ -101,9 +101,9 @@ const ProjectModal: React.FC<ProjectModalProps> = ({ project, onClose }) => {
                                 href={project.repo}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="btn inline-flex min-h-12 items-center border border-ink px-6 font-mono text-[15px] text-ink no-underline"
+                                className="btn btn-ghost inline-flex min-h-12 items-center gap-2 border border-ink px-6 font-mono text-[15px] text-ink no-underline"
                             >
-                                Code ↗
+                                Code <span aria-hidden="true" className="nudge nudge-up">↗</span>
                             </a>
                         )}
                     </div>

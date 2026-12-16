@@ -3,8 +3,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 const sections = [
     { id: "about", label: "About" },
     { id: "experience", label: "Experience" },
-    { id: "skills", label: "Skills" },
     { id: "projects", label: "Projects" },
+    { id: "skills", label: "Skills" },
     { id: "education", label: "Education" },
     { id: "contact", label: "Contact" },
 ];
@@ -107,9 +107,9 @@ const Header: React.FC = () => {
                             <a
                                 key={s.id}
                                 href={`#${s.id}`}
-                                className="flex min-h-11 items-center text-ink no-underline underline-offset-4 decoration-1 hover:underline"
+                                className="flex min-h-11 items-center text-ink no-underline"
                             >
-                                {s.label}
+                                <span className="sweep pb-0.5">{s.label}</span>
                             </a>
                         ))}
                     </nav>

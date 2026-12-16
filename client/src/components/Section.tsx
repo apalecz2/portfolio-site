@@ -1,3 +1,5 @@
+import { rv } from "./motion"
+
 interface SectionProps {
     id: string
     title: string
@@ -16,7 +18,7 @@ const Section: React.FC<SectionProps> = ({ id, title, layout = "split", classNam
             : "flex flex-col"
             } ${className}`}
     >
-        <h2 className={`m-0 font-display text-[44px] font-medium leading-none ${layout === "split" ? "flex-[0_0_220px]" : ""}`}>
+        <h2 {...rv(0)} className={`m-0 font-display text-[44px] font-medium leading-none ${layout === "split" ? "flex-[0_0_220px]" : ""}`}>
             {title}
         </h2>
         {children}

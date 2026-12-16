@@ -34,8 +34,8 @@ const App: React.FC = () => {
                 <FadeInSection><Hero /></FadeInSection>
                 <FadeInSection><About /></FadeInSection>
                 <FadeInSection><Experience /></FadeInSection>
-                <FadeInSection><Skills /></FadeInSection>
                 <FadeInSection><Projects /></FadeInSection>
+                <FadeInSection><Skills /></FadeInSection>
                 <FadeInSection><Education /></FadeInSection>
                 <FadeInSection><Contact /></FadeInSection>
             </main>

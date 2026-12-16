@@ -18,7 +18,9 @@ const FadeInSection: React.FC<FadeInSectionProps> = ({ children }) => {
                     }
                 });
             },
-            { threshold: 0.1 } // trigger when 10% is visible (tall sections may never reach a higher ratio on phones)
+            // Trigger once the section's top has scrolled a quarter of the way up the screen, rather than
+            // the moment it peeks in. A pixel margin, not a ratio, so tall sections on phones still reveal.
+            { threshold: 0, rootMargin: "0px 0px -25% 0px" }
         );
 
         if (ref.current) {
@@ -31,8 +33,8 @@ const FadeInSection: React.FC<FadeInSectionProps> = ({ children }) => {
     return (
         <div
             ref={ref}
-            className={`transition-opacity duration-1000 ease-out ${isVisible ? "opacity-100" : "opacity-0"
-                }`}
+            // .reveal/.is-in drive the staggered reveals inside (data-rv, .rv-line, ... in index.css).
+            className={`reveal transition-opacity duration-700 ease-out ${isVisible ? "is-in opacity-100" : "opacity-0"}`}
         >
             {children}
         </div>
